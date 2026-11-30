@@ -1,0 +1,64 @@
+package academy.marketpulse.quotes;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.function.Function;
+
+public final class QuoteGateway {
+    private static final Logger LOG = LoggerFactory.getLogger(QuoteGateway.class);
+    private final ObjectMapper json = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private final HttpClient http;
+    private final URI baseUri;
+
+    public QuoteGateway(HttpClient http, URI baseUri) {
+        this.http = http;
+        this.baseUri = baseUri;
+    }
+
+    public Optional<String> name(String ticker) {
+        return get("/instruments/" + ticker, body -> body.path("name").textValue())
+                .filter(name -> !name.isBlank());
+    }
+
+    public Optional<Price> price(String ticker, PriceSource source) {
+        return get("/prices/" + source + "/" + ticker, body -> new Price(
+                new BigDecimal(body.required("amount").asText()),
+                Instant.parse(body.required("timestamp").asText())));
+    }
+
+    private <T> Optional<T> get(String path, Function<JsonNode, T> decode) {
+        var request = HttpRequest.newBuilder(baseUri.resolve(path)).timeout(Duration.ofSeconds(2)).GET().build();
+        try {
+            LOG.debug("GET {}", path);
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                LOG.debug("{} вернул HTTP {}", path, response.statusCode());
+                return Optional.empty();
+            }
+            return Optional.ofNullable(json.readTree(response.body())).map(decode);
+        } catch (IOException | IllegalArgumentException | DateTimeParseException e) {
+            LOG.warn("Не удалось прочитать {}: {}", path, e.getMessage());
+            return Optional.empty();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            var cancellation = new CancellationException("Запрос прерван: " + path);
+            cancellation.initCause(e);
+            throw cancellation;
+        }
+    }
+}

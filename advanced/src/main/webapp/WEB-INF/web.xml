@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.0">
+    <display-name>Market Pulse</display-name>
+    <listener>
+        <listener-class>academy.marketpulse.config.ApplicationStartup</listener-class>
+    </listener>
+    <welcome-file-list><welcome-file>home</welcome-file></welcome-file-list>
+</web-app>

@@ -1,0 +1,63 @@
+{
+  "mappings": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "/instruments/T"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 50,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "name": "Т-Технологии"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "/prices/EXCHANGE/T"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 180,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "amount": "310",
+          "timestamp": "2026-11-27T07:01:00Z"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "/prices/BROKER/T"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 40,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "amount": "314",
+          "timestamp": "2026-11-27T07:03:00Z"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "/prices/PARTNER/T"
+      },
+      "response": {
+        "status": 503
+      }
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+@base = http://localhost:8080
+@mock = http://localhost:8089
+@user = sergey
+@password = seminar13
+
+### 401 до входа. В ответе появятся WWW-Authenticate и X-Trace-Id
+GET {{base}}/subscriptions
+
+### Готовая JSP. В браузере открыть тот же адрес и войти
+GET {{base}}/home
+Authorization: Basic {{user}} {{password}}
+
+### На старте 501. После реализации первый POST вернёт 201, повторный 200
+POST {{base}}/subscribe
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/x-www-form-urlencoded
+X-Trace-Id: seminar13-create-t
+
+ticker=%20t%20
+
+### Пустой тикер даст 400
+POST {{base}}/subscribe
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/x-www-form-urlencoded
+
+ticker=
+
+### Только цена одного поставщика
+POST {{base}}/subscribe
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/x-www-form-urlencoded
+
+ticker=SBER
+
+### Название и три цены
+POST {{base}}/subscribe
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/x-www-form-urlencoded
+
+ticker=GAZP
+
+### Ни один поставщик не знает бумагу
+POST {{base}}/subscribe
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/x-www-form-urlencoded
+
+ticker=UNKNOWN
+
+### На старте 501. После занятия 200 и массив, включая частичные карточки
+GET {{base}}/subscriptions
+Authorization: Basic {{user}} {{password}}
+
+### Первая страница по префиксу, в моке будет только T
+GET {{base}}/subscriptions?ticker=T&page=0&size=10
+Authorization: Basic {{user}} {{password}}
+X-Trace-Id: seminar13-page-t
+
+### Вторая страница по две бумаги. При четырёх подписках вернёт T и UNKNOWN
+GET {{base}}/subscriptions?page=1&size=2
+Authorization: Basic {{user}} {{password}}
+
+### Пустая страница даст 200 и []
+GET {{base}}/subscriptions?ticker=ABC&page=0&size=10
+Authorization: Basic {{user}} {{password}}
+
+### Ошибка размера страницы даст 400
+GET {{base}}/subscriptions?page=0&size=0
+Authorization: Basic {{user}} {{password}}
+
+### Ошибка разбора номера даст 400
+GET {{base}}/subscriptions?page=x
+Authorization: Basic {{user}} {{password}}
+
+### Переполнение смещения даст 400
+GET {{base}}/subscriptions?page=2147483647&size=2
+Authorization: Basic {{user}} {{password}}
+
+### Другой метод для записи даст 405 и Allow: POST
+GET {{base}}/subscribe
+Authorization: Basic {{user}} {{password}}
+
+### Готовая демонстрация startAsync и complete
+GET {{base}}/demo/async
+Authorization: Basic {{user}} {{password}}
+
+### Очистить журнал учебного WireMock перед повтором запроса страницы
+DELETE {{mock}}/__admin/requests
+
+### После запроса страницы T в журнале четыре обращения поставщикам
+GET {{mock}}/__admin/requests

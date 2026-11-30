@@ -1,0 +1,71 @@
+{
+  "mappings": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "/instruments/GAZP"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 50,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "name": "Газпром"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "/prices/EXCHANGE/GAZP"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 50,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "amount": "169",
+          "timestamp": "2026-11-27T07:02:00Z"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "/prices/BROKER/GAZP"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 40,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "amount": "171",
+          "timestamp": "2026-11-27T07:01:00Z"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "/prices/PARTNER/GAZP"
+      },
+      "response": {
+        "status": 200,
+        "fixedDelayMilliseconds": 30,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8"
+        },
+        "jsonBody": {
+          "amount": "170",
+          "timestamp": "2026-11-27T07:05:00Z"
+        }
+      }
+    }
+  ]
+}

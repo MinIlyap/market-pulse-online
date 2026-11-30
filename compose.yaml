@@ -1,0 +1,26 @@
+services:
+  quotes:
+    image: wiremock/wiremock:3.13.1
+    ports:
+      - "127.0.0.1:8089:8080"
+    volumes:
+      - ./docker/quotes:/home/wiremock:ro
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: marketpulse
+      POSTGRES_USER: marketpulse
+      POSTGRES_PASSWORD: marketpulse
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - marketpulse-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketpulse -d marketpulse"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  marketpulse-data:

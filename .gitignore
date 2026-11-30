@@ -1,20 +1,9 @@
 target/
 *.class
-
-# IDE
 .idea/
 *.iml
 *.ipr
 *.iws
 .vscode/
-
-# OS
 .DS_Store
-
-# Claude Code tooling config
 .claude/
-
-# jcstress: generated experiment reports and raw results
-**/results/
-**/results-*/
-jcstress-results-*.bin.gz
