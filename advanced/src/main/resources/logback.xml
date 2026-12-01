@@ -4,7 +4,7 @@
             <pattern>%date{HH:mm:ss.SSS} %-5level [%thread] trace_id=%X{trace_id:-none} %logger{30} - %msg%n</pattern>
         </encoder>
     </appender>
-    <logger name="academy.marketpulse.quotes" level="DEBUG"/>
+    <logger name="academy.marketpulse.client.QuoteApi" level="DEBUG"/>
     <root level="INFO">
         <appender-ref ref="console"/>
     </root>

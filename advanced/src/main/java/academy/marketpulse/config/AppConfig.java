@@ -1,0 +1,21 @@
+package academy.marketpulse.config;
+
+import lombok.Data;
+import lombok.ToString;
+
+import java.net.URI;
+
+@Data
+@ToString(onlyExplicitlyIncluded = true)
+public final class AppConfig {
+    private final String username;
+    private final String password;
+    private final URI quotesUrl;
+    @ToString.Include
+    private final String repository;
+    private final String jdbcUrl;
+    private final String dbUser;
+    private final String dbPassword;
+    @ToString.Include
+    private final int poolSize;
+}

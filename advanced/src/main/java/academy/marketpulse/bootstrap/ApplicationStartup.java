@@ -1,14 +1,15 @@
 package academy.marketpulse.bootstrap;
 
-import academy.marketpulse.config.AppSettings;
-import academy.marketpulse.storage.RepositoryProvider;
-import academy.marketpulse.storage.Storage;
-import academy.marketpulse.web.HomeServlet;
-import academy.marketpulse.web.SubscribeServlet;
-import academy.marketpulse.web.SubscriptionServlet;
-import academy.marketpulse.web.filter.AccessLogFilter;
-import academy.marketpulse.web.filter.BasicAuthFilter;
-import academy.marketpulse.web.filter.TraceFilter;
+import academy.marketpulse.config.AppConfig;
+import academy.marketpulse.config.AppConfigLoader;
+import academy.marketpulse.controller.HomeServlet;
+import academy.marketpulse.controller.SubscribeServlet;
+import academy.marketpulse.controller.SubscriptionServlet;
+import academy.marketpulse.filter.AccessLogFilter;
+import academy.marketpulse.filter.BasicAuthFilter;
+import academy.marketpulse.filter.TraceFilter;
+import academy.marketpulse.repository.RepositoryProvider;
+import academy.marketpulse.repository.Storage;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import jakarta.servlet.*;
@@ -28,13 +29,13 @@ import java.util.concurrent.Executors;
 public final class ApplicationStartup implements ServletContextListener {
     private final Deque<AutoCloseable> resources = new ArrayDeque<>();
 
-    private static Storage openStorage(AppSettings settings) {
+    private static Storage openStorage(AppConfig config) {
         for (var provider : ServiceLoader.load(RepositoryProvider.class)) {
-            if (provider.name().equals(settings.repository())) {
-                return provider.open(settings);
+            if (provider.name().equals(config.getRepository())) {
+                return provider.open(config);
             }
         }
-        throw new IllegalArgumentException("Неизвестный провайдер репозитория: " + settings.repository());
+        throw new IllegalArgumentException("Неизвестный провайдер репозитория: " + config.getRepository());
     }
 
     private static void registerServlet(ServletContext context, Servlet servlet, String path) {
@@ -55,7 +56,7 @@ public final class ApplicationStartup implements ServletContextListener {
     public void contextInitialized(ServletContextEvent event) {
         var context = event.getServletContext();
         try {
-            var injector = createInjector(AppSettings.load());
+            var injector = createInjector(AppConfigLoader.load());
             registerFilter(context, injector.getInstance(TraceFilter.class));
             registerFilter(context, injector.getInstance(AccessLogFilter.class));
             registerFilter(context, injector.getInstance(BasicAuthFilter.class));
@@ -68,15 +69,15 @@ public final class ApplicationStartup implements ServletContextListener {
         }
     }
 
-    private Injector createInjector(AppSettings settings) {
-        var storage = manage(openStorage(settings));
+    private Injector createInjector(AppConfig config) {
+        var storage = manage(openStorage(config));
         var validators = manage(Validation.byDefaultProvider().configure()
                 .messageInterpolator(new ParameterMessageInterpolator()).buildValidatorFactory());
         var http = manage(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         var executor = manage(Executors.newVirtualThreadPerTaskExecutor());
 
         return Guice.createInjector(MarketPulseModule.create(
-                settings, storage.repository(), http, executor, validators.getValidator()));
+                config, storage.getRepository(), http, executor, validators.getValidator()));
     }
 
     private <T extends AutoCloseable> T manage(T resource) {

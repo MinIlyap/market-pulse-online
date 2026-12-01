@@ -1,10 +1,10 @@
 package academy.marketpulse.service;
 
-import academy.marketpulse.quotes.Price;
-import academy.marketpulse.quotes.PriceSource;
-import academy.marketpulse.quotes.QuoteCard;
-import academy.marketpulse.quotes.client.QuoteGateway;
-import academy.marketpulse.storage.SubscriptionRepository;
+import academy.marketpulse.client.QuoteApi;
+import academy.marketpulse.dictionary.PriceSource;
+import academy.marketpulse.dto.quote.Price;
+import academy.marketpulse.dto.quote.QuoteCard;
+import academy.marketpulse.repository.SubscriptionRepository;
 import academy.marketpulse.tracing.TraceContext;
 import com.google.inject.Inject;
 
@@ -17,18 +17,18 @@ import java.util.function.Supplier;
 
 public final class SubscriptionService {
     private final SubscriptionRepository repository;
-    private final QuoteGateway quotes;
+    private final QuoteApi quotes;
     private final ExecutorService executor;
 
     @Inject
-    public SubscriptionService(SubscriptionRepository repository, QuoteGateway quotes,
+    public SubscriptionService(SubscriptionRepository repository, QuoteApi quotes,
                                ExecutorService executor) {
         this.repository = repository;
         this.quotes = quotes;
         this.executor = executor;
     }
 
-    private static <T> CompletableFuture<List<T>> inOrder(List<CompletableFuture<T>> tasks) {
+    private static <T> CompletableFuture<List<T>> collectInOrder(List<CompletableFuture<T>> tasks) {
         return CompletableFuture.allOf(tasks.toArray(CompletableFuture<?>[]::new))
                 .thenApply(done -> tasks.stream().map(CompletableFuture::join).toList());
     }
@@ -40,20 +40,20 @@ public final class SubscriptionService {
     public List<QuoteCard> cards(String userId, String tickerPrefix, int offset, int limit) {
         var tickers = repository.find(userId, tickerPrefix, offset, limit);
         var cards = tickers.stream().map(this::loadCard).toList();
-        return inOrder(cards).join();
+        return collectInOrder(cards).join();
     }
 
     private CompletableFuture<QuoteCard> loadCard(String ticker) {
         var name = submit(() -> quotes.fetchName(ticker));
         return name.thenCombine(loadPrices(ticker),
-                (company, prices) -> QuoteCard.of(ticker, company, prices));
+                (company, prices) -> new QuoteCard(ticker, company.orElse(null), PriceStatistics.summarize(prices)));
     }
 
     private CompletableFuture<List<Price>> loadPrices(String ticker) {
         var requests = Arrays.stream(PriceSource.values())
                 .map(source -> submit(() -> quotes.fetchPrice(ticker, source)))
                 .toList();
-        return inOrder(requests).thenApply(prices -> prices.stream().flatMap(Optional::stream).toList());
+        return collectInOrder(requests).thenApply(prices -> prices.stream().flatMap(Optional::stream).toList());
     }
 
     private <T> CompletableFuture<T> submit(Supplier<T> request) {
