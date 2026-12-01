@@ -1,9 +1,11 @@
 package academy.marketpulse.service;
 
+import academy.marketpulse.quotes.Price;
 import academy.marketpulse.quotes.PriceSource;
 import academy.marketpulse.quotes.QuoteCard;
-import academy.marketpulse.quotes.QuoteGateway;
+import academy.marketpulse.quotes.client.QuoteGateway;
 import academy.marketpulse.storage.SubscriptionRepository;
+import academy.marketpulse.tracing.TraceContext;
 import com.google.inject.Inject;
 import java.util.Arrays;
 import java.util.List;
@@ -36,12 +38,16 @@ public final class SubscriptionService {
     }
 
     private CompletableFuture<QuoteCard> loadCard(String ticker) {
-        var name = submit(() -> quotes.name(ticker));
-        var prices = Arrays.stream(PriceSource.values())
-                .map(source -> submit(() -> quotes.price(ticker, source)))
+        var name = submit(() -> quotes.fetchName(ticker));
+        return name.thenCombine(loadPrices(ticker),
+                (company, prices) -> QuoteCard.of(ticker, company, prices));
+    }
+
+    private CompletableFuture<List<Price>> loadPrices(String ticker) {
+        var requests = Arrays.stream(PriceSource.values())
+                .map(source -> submit(() -> quotes.fetchPrice(ticker, source)))
                 .toList();
-        return name.thenCombine(inOrder(prices), (company, observations) ->
-                QuoteCard.of(ticker, company, observations.stream().flatMap(Optional::stream).toList()));
+        return inOrder(requests).thenApply(prices -> prices.stream().flatMap(Optional::stream).toList());
     }
 
     private <T> CompletableFuture<T> submit(Supplier<T> request) {
@@ -49,7 +55,7 @@ public final class SubscriptionService {
     }
 
     private static <T> CompletableFuture<List<T>> inOrder(List<CompletableFuture<T>> tasks) {
-        return CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new))
+        return CompletableFuture.allOf(tasks.toArray(CompletableFuture<?>[]::new))
                 .thenApply(done -> tasks.stream().map(CompletableFuture::join).toList());
     }
 }

@@ -6,21 +6,22 @@ import java.util.List;
 import java.util.Optional;
 
 public record QuoteCard(String ticker, String name, PriceStats prices) {
-    public record PriceStats(BigDecimal min, BigDecimal max, BigDecimal median, Price latest, int sourceCount) {}
-
     public static QuoteCard of(String ticker, Optional<String> name, List<Price> successfulPrices) {
-        if (successfulPrices.isEmpty()) {
-            return new QuoteCard(ticker, name.orElse(null), null);
-        }
-
-        var amounts = successfulPrices.stream().map(Price::amount).sorted().toList();
-        int count = amounts.size();
-        var median = amounts.get((count - 1) / 2).add(amounts.get(count / 2)).divide(BigDecimal.TWO);
-        var latest = successfulPrices.stream()
-                .max(Comparator.comparing(Price::timestamp).thenComparing(Price::amount))
-                .orElseThrow();
-
-        var stats = new PriceStats(amounts.getFirst(), amounts.getLast(), median, latest, count);
+        var stats = successfulPrices.isEmpty() ? null : PriceStats.summarize(successfulPrices);
         return new QuoteCard(ticker, name.orElse(null), stats);
+    }
+
+    public record PriceStats(BigDecimal min, BigDecimal max, BigDecimal median, Price latest, int sourceCount) {
+        private static PriceStats summarize(List<Price> prices) {
+            var amounts = prices.stream().map(Price::amount).sorted().toList();
+            int count = amounts.size();
+            var lowerMiddle = amounts.get((count - 1) / 2);
+            var upperMiddle = amounts.get(count / 2);
+            var median = lowerMiddle.add(upperMiddle).divide(BigDecimal.TWO);
+            var latest = prices.stream()
+                    .max(Comparator.comparing(Price::timestamp).thenComparing(Price::amount))
+                    .orElseThrow();
+            return new PriceStats(amounts.getFirst(), amounts.getLast(), median, latest, count);
+        }
     }
 }

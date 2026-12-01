@@ -1,12 +1,10 @@
-package academy.marketpulse.quotes;
+package academy.marketpulse.quotes.client;
 
-import academy.marketpulse.service.TraceContext;
+import academy.marketpulse.quotes.Price;
+import academy.marketpulse.quotes.PriceSource;
+import academy.marketpulse.tracing.TraceContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -19,9 +17,13 @@ import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 public final class QuoteGateway {
     private static final Logger LOG = LoggerFactory.getLogger(QuoteGateway.class);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(2);
     private final ObjectMapper json;
     private final HttpClient http;
     private final URI baseUri;
@@ -32,19 +34,23 @@ public final class QuoteGateway {
         this.json = json;
     }
 
-    public Optional<String> name(String ticker) {
+    public Optional<String> fetchName(String ticker) {
         return get("/instruments/" + ticker, body -> body.path("name").textValue())
                 .filter(name -> !name.isBlank());
     }
 
-    public Optional<Price> price(String ticker, PriceSource source) {
-        return get("/prices/" + source + "/" + ticker, body -> new Price(
-                new BigDecimal(body.required("amount").asText()),
-                Instant.parse(body.required("timestamp").asText())));
+    public Optional<Price> fetchPrice(String ticker, PriceSource source) {
+        return get("/prices/" + source + "/" + ticker, QuoteGateway::readPrice);
+    }
+
+    private static Price readPrice(JsonNode body) {
+        var amount = new BigDecimal(body.required("amount").asText());
+        var updatedAt = Instant.parse(body.required("timestamp").asText());
+        return new Price(amount, updatedAt);
     }
 
     private <T> Optional<T> get(String path, Function<JsonNode, T> decode) {
-        var request = HttpRequest.newBuilder(baseUri.resolve(path)).timeout(Duration.ofSeconds(2)).GET();
+        var request = HttpRequest.newBuilder(baseUri.resolve(path)).timeout(REQUEST_TIMEOUT).GET();
         String traceId = MDC.get(TraceContext.MDC_KEY);
         if (traceId != null) {
             request.header(TraceContext.HEADER, traceId);

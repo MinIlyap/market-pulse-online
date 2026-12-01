@@ -9,10 +9,10 @@ import java.io.IOException;
 
 public final class SubscriptionServlet extends HttpServlet {
     private final SubscriptionService service;
-    private final JsonResponses json;
+    private final JsonHttp json;
 
     @Inject
-    public SubscriptionServlet(SubscriptionService service, JsonResponses json) {
+    public SubscriptionServlet(SubscriptionService service, JsonHttp json) {
         this.service = service;
         this.json = json;
     }
@@ -27,7 +27,7 @@ public final class SubscriptionServlet extends HttpServlet {
     }
 
     private void loadPage(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        // TODO: прочитать ticker, page и size через PageInput.from и проверить параметры через json.valid.
+        // TODO: прочитать ticker, page и size через PageInput.from и проверить параметры через json.validate.
         // BasicAuthFilter уже положил пользователя в атрибут запроса BasicAuthFilter.USER_ID.
         // Вызвать service.cards для выбранной страницы и записать полученный список в JSON со статусом 200.
         throw new UnsupportedOperationException("На занятии реализуем GET /subscriptions");
@@ -35,7 +35,6 @@ public final class SubscriptionServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setHeader("Allow", "GET");
-        json.error(response, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Допустимый метод: GET");
+        json.methodNotAllowed(response, "GET");
     }
 }

@@ -1,13 +1,16 @@
-package academy.marketpulse.config;
+package academy.marketpulse.bootstrap;
 
+import academy.marketpulse.config.AppSettings;
 import academy.marketpulse.storage.RepositoryProvider;
-import academy.marketpulse.web.AccessLogFilter;
-import academy.marketpulse.web.BasicAuthFilter;
+import academy.marketpulse.storage.Storage;
 import academy.marketpulse.web.HomeServlet;
 import academy.marketpulse.web.SubscribeServlet;
 import academy.marketpulse.web.SubscriptionServlet;
-import academy.marketpulse.web.TraceFilter;
+import academy.marketpulse.web.filter.AccessLogFilter;
+import academy.marketpulse.web.filter.BasicAuthFilter;
+import academy.marketpulse.web.filter.TraceFilter;
 import com.google.inject.Guice;
+import com.google.inject.Injector;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.Servlet;
@@ -32,26 +35,8 @@ public final class ApplicationStartup implements ServletContextListener {
     @Override
     public void contextInitialized(ServletContextEvent event) {
         var context = event.getServletContext();
-        var settings = AppSettings.load();
         try {
-            var provider = ServiceLoader.load(RepositoryProvider.class).stream()
-                    .map(ServiceLoader.Provider::get)
-                    .filter(candidate -> candidate.name().equals(settings.repository()))
-                    .findFirst().orElseThrow(() -> new IllegalArgumentException(
-                            "Неизвестный провайдер репозитория: " + settings.repository()));
-
-            var storage = provider.open(settings);
-            resources.push(storage);
-            var validation = Validation.byDefaultProvider().configure()
-                    .messageInterpolator(new ParameterMessageInterpolator()).buildValidatorFactory();
-            resources.push(validation);
-            var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-            resources.push(http);
-            var executor = Executors.newVirtualThreadPerTaskExecutor();
-            resources.push(executor);
-
-            var injector = Guice.createInjector(new MarketPulseModule(settings, storage.repository(),
-                    http, executor, validation.getValidator()));
+            var injector = createInjector(AppSettings.load());
             registerFilter(context, injector.getInstance(TraceFilter.class));
             registerFilter(context, injector.getInstance(AccessLogFilter.class));
             registerFilter(context, injector.getInstance(BasicAuthFilter.class));
@@ -64,10 +49,35 @@ public final class ApplicationStartup implements ServletContextListener {
         }
     }
 
-    private static void registerServlet(ServletContext context, Servlet servlet, String... paths) {
+    private Injector createInjector(AppSettings settings) {
+        var storage = manage(openStorage(settings));
+        var validators = manage(Validation.byDefaultProvider().configure()
+                .messageInterpolator(new ParameterMessageInterpolator()).buildValidatorFactory());
+        var http = manage(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
+        var executor = manage(Executors.newVirtualThreadPerTaskExecutor());
+
+        return Guice.createInjector(MarketPulseModule.create(
+                settings, storage.repository(), http, executor, validators.getValidator()));
+    }
+
+    private static Storage openStorage(AppSettings settings) {
+        for (var provider : ServiceLoader.load(RepositoryProvider.class)) {
+            if (provider.name().equals(settings.repository())) {
+                return provider.open(settings);
+            }
+        }
+        throw new IllegalArgumentException("Неизвестный провайдер репозитория: " + settings.repository());
+    }
+
+    private <T extends AutoCloseable> T manage(T resource) {
+        resources.push(resource);
+        return resource;
+    }
+
+    private static void registerServlet(ServletContext context, Servlet servlet, String path) {
         var registration = context.addServlet(servlet.getClass().getSimpleName(), servlet);
         registration.setLoadOnStartup(1);
-        var conflicts = registration.addMapping(paths);
+        var conflicts = registration.addMapping(path);
         if (!conflicts.isEmpty()) {
             throw new IllegalStateException("Маршрут уже зарегистрирован: " + conflicts);
         }

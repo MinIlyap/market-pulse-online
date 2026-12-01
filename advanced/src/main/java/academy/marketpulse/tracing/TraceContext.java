@@ -1,4 +1,4 @@
-package academy.marketpulse.service;
+package academy.marketpulse.tracing;
 
 import java.util.Map;
 import java.util.function.Supplier;

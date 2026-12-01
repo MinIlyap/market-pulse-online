@@ -1,6 +1,7 @@
-package academy.marketpulse.web;
+package academy.marketpulse.web.filter;
 
 import academy.marketpulse.config.AppSettings;
+import academy.marketpulse.web.JsonHttp;
 import com.google.inject.Inject;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,21 +15,23 @@ import java.util.Base64;
 
 public final class BasicAuthFilter extends HttpFilter {
     public static final String USER_ID = "userId";
+    private static final String BASIC_PREFIX = "Basic ";
+
     private final String username;
-    private final byte[] expected;
-    private final JsonResponses json;
+    private final byte[] expectedCredentials;
+    private final JsonHttp json;
 
     @Inject
-    public BasicAuthFilter(AppSettings settings, JsonResponses json) {
+    public BasicAuthFilter(AppSettings settings, JsonHttp json) {
         this.username = settings.username();
-        this.expected = (username + ":" + settings.password()).getBytes(StandardCharsets.UTF_8);
+        this.expectedCredentials = (username + ":" + settings.password()).getBytes(StandardCharsets.UTF_8);
         this.json = json;
     }
 
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        if (!matches(request.getHeader("Authorization"))) {
+        if (!hasValidCredentials(request.getHeader("Authorization"))) {
             response.setHeader("WWW-Authenticate", "Basic realm=\"Market Pulse\", charset=\"UTF-8\"");
             json.error(response, HttpServletResponse.SC_UNAUTHORIZED, "Введите логин и пароль");
             return;
@@ -37,13 +40,13 @@ public final class BasicAuthFilter extends HttpFilter {
         chain.doFilter(request, response);
     }
 
-    private boolean matches(String header) {
-        if (header == null || !header.regionMatches(true, 0, "Basic ", 0, 6)) {
+    private boolean hasValidCredentials(String header) {
+        if (header == null || !header.regionMatches(true, 0, BASIC_PREFIX, 0, BASIC_PREFIX.length())) {
             return false;
         }
         try {
-            byte[] actual = Base64.getDecoder().decode(header.substring(6).strip());
-            return MessageDigest.isEqual(expected, actual);
+            byte[] actual = Base64.getDecoder().decode(header.substring(BASIC_PREFIX.length()).strip());
+            return MessageDigest.isEqual(expectedCredentials, actual);
         } catch (IllegalArgumentException invalidBase64) {
             return false;
         }

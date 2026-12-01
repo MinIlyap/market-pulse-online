@@ -1,2 +1,2 @@
-academy.marketpulse.storage.MemoryRepositoryProvider
-academy.marketpulse.storage.JdbcRepositoryProvider
+academy.marketpulse.storage.memory.MemoryRepositoryProvider
+academy.marketpulse.storage.jdbc.JdbcRepositoryProvider

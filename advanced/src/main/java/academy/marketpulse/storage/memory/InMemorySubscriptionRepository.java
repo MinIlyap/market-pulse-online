@@ -1,5 +1,6 @@
-package academy.marketpulse.storage;
+package academy.marketpulse.storage.memory;
 
+import academy.marketpulse.storage.SubscriptionRepository;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

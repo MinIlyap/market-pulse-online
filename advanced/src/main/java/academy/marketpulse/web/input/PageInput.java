@@ -1,4 +1,4 @@
-package academy.marketpulse.web;
+package academy.marketpulse.web.input;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;

@@ -1,6 +1,8 @@
-package academy.marketpulse.storage;
+package academy.marketpulse.storage.memory;
 
 import academy.marketpulse.config.AppSettings;
+import academy.marketpulse.storage.RepositoryProvider;
+import academy.marketpulse.storage.Storage;
 
 public final class MemoryRepositoryProvider implements RepositoryProvider {
     @Override
