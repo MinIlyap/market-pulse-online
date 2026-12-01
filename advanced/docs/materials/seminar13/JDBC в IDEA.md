@@ -1,31 +1,114 @@
-# JDBC в IDEA
+# Как сохранить избранное после перезапуска?
 
-## 65-75 минут. Куда исчезло избранное?
+## Как Java находит PostgreSQL
 
-Подпишитесь на SBER в режиме памяти, проверьте список, перезапустите Tomcat и откройте его снова. На старте `MemoryRepositoryProvider` создаёт новый `InMemorySubscriptionRepository`. Поставьте брейкпоинт в `open` и посмотрите, когда это происходит.
-
-Из корня проекта выполните `docker compose up -d --wait postgres`. В окне **Database** IDEA добавьте PostgreSQL с URL `jdbc:postgresql://localhost:5432/marketpulse`. В Compose и настройках занятия логин и пароль одинаковы, `marketpulse`. Нажмите **Test Connection**, откройте SQL-консоль, выполните запрос.
-
-```sql
-SELECT current_database(), current_user, pg_backend_pid();
+```text
+META-INF/services/java.sql.Driver
+└── org.postgresql.Driver
 ```
 
-Запустите `ConnectionDemo.main` из модуля advanced. Поставьте брейкпоинт на первом `DriverManager.getConnection`. В **External Libraries** откройте JAR PostgreSQL, внутри найдите `META-INF/services/java.sql.Driver` и имя `org.postgresql.Driver`. Сопоставьте эту запись с файлом `META-INF/services/academy.marketpulse.storage.RepositoryProvider` в нашем приложении. Кто ищет JDBC-драйвер? Кто выбирает, где хранится избранное?
+```java
+DriverManager.drivers().forEach(driver ->
+        System.out.println(driver.getClass().getName()));
+```
 
-## 75-85 минут. Соединения и схема
+## Сколько соединений открывает приложение?
 
-1. Продолжите `ConnectionDemo` до конца. У трёх последовательных запросов через `DriverManager` разные PID. `PGSimpleDataSource` позволяет передать источник соединений в конструктор репозитория и тоже открывает новую серверную сессию при каждом вызове.
-2. У HikariCP в примере `maximumPoolSize=1`. При последовательном получении и закрытии соединения PostgreSQL сообщает один PID. Задержитесь в отладчике на втором вызове `pool.getConnection()`, когда `held` ещё открыт. Через 500 мс ожидание заканчивается исключением. После выхода из блока `held` тот же PID доступен следующему клиенту. У приложения свой пул с размером из настроек. [HikariCP](https://github.com/brettwooldridge/HikariCP#configuration-knobs-baby) и [источники соединений pgJDBC](https://jdbc.postgresql.org/documentation/datasource/).
-3. В `marketpulse.properties` замените `repository=memory` на `repository=jdbc` и перезапустите Tomcat. При изменении properties внутри WAR сначала пересоберите и повторно разверните WAR. В `JdbcRepositoryProvider.open` создаётся один пул на приложение. Для HikariCP явно указан класс `org.postgresql.Driver`, поскольку драйвер лежит внутри WAR в `WEB-INF/lib`, и Tomcat при инициализации `DriverManager` может его не видеть. На старте `applySchema` выполняет `schema.sql` внутри транзакции. При одновременном запуске второй экземпляр ждёт транзакционную блокировку PostgreSQL с тем же ключом. При остановке приложения `Storage.close()` закрывает пул.
-4. Обновите список таблиц в Database. В `subscriptions` составной первичный ключ запрещает повторную подписку одного пользователя на один тикер. В `subscription_events` внешний ключ связывает событие с подпиской. Перезапустите Tomcat, проверьте обе таблицы. `IF NOT EXISTS` позволяет повторить начальную миграцию. Для будущих изменений колонок понадобится история версий схемы.
+`ConnectionDemo.main` трижды выполняет один запрос и выводит идентификатор серверной сессии.
 
-## 85-105 минут. Два метода репозитория
+```sql
+SELECT pg_backend_pid();
+```
 
-Откройте `JdbcSubscriptionRepository`. Продуктовый сценарий и сигнатуры уже знакомы по реализации в памяти. Для первого метода нужны `java.sql.SQLException`, для второго также `java.util.ArrayList`. IDEA может добавить импорты через Alt+Enter.
+| Способ | Что покажут три вызова | Куда уходит соединение после close() |
+| --- | --- | --- |
+| DriverManager | Три разных PID | Серверная сессия закрывается |
+| PGSimpleDataSource | Три разных PID | Серверная сессия закрывается |
+| HikariDataSource, пул на одно соединение | Один PID три раза | Соединение возвращается в пул |
 
-### Запись подписки
+Если удерживать единственное соединение, второй вызов ждёт. В нашем демо через 500 мс он завершается по тайм-ауту. После возврата соединения следующий запрос проходит.
 
-Сначала вместе напишите первый INSERT с параметрами. Вызовите его дважды для одного пользователя и спросите, что вернёт `executeUpdate()` при повторе. Затем добавьте событие только для новой подписки и проведите обе записи через одно соединение с выключенным autocommit. Ниже весь метод для сверки.
+## Statement и PreparedStatement
+
+| Что запрашиваем | Как передаём SQL | Что читаем из ResultSet |
+| --- | --- | --- |
+| PID серверной сессии | `createStatement().executeQuery("SELECT pg_backend_pid()")` | `getInt(1)` |
+| Подходит ли тикер под префикс пользователя | `prepareStatement("SELECT starts_with(?, ?) AS matches")` | `getBoolean("matches")` |
+
+```java
+try (var select = connection.prepareStatement("SELECT starts_with(?, ?) AS matches")) {
+    select.setString(1, "SBER");
+    select.setString(2, "SB");
+    try (var row = select.executeQuery()) {
+        row.next();
+        System.out.println(row.getBoolean("matches")); // true
+    }
+}
+```
+
+## Схема при старте
+
+```mermaid
+flowchart LR
+    Config["repository=jdbc"] --> Pool["Один HikariDataSource на приложение"]
+    Pool --> Schema["schema.sql в транзакции"]
+    Schema --> S["subscriptions: ключ user_id + ticker"]
+    Schema --> E["subscription_events: ссылка на подписку"]
+```
+
+`IF NOT EXISTS` позволяет повторить создание начальной схемы. Изменение существующей колонки требует отдельной миграции. В WAR драйвер лежит в `WEB-INF/lib`, его класс указан в конфигурации пула.
+
+## Подписка и событие CREATED
+
+```mermaid
+flowchart TD
+    Open["setAutoCommit(false)"] --> Insert["INSERT подписки ON CONFLICT DO NOTHING"]
+    Insert -->|Новая строка| Event["INSERT события CREATED"]
+    Insert -->|Подписка уже есть| Commit["commit"]
+    Event -->|Успех| Commit
+    Event -->|Ошибка| Rollback["rollback обеих записей"]
+```
+
+| Действие | Строк в subscriptions для пользователя и тикера | Строк в subscription_events |
+| --- | ---: | ---: |
+| Создать подписку | 1 | 1 |
+| Отправить тот же POST повторно | 1 | 1 |
+| При создании другой подписки запись события упала | 0 для новой подписки | 0 для новой подписки |
+
+### Как увидеть откат
+
+Для свободного тикера `FAIL` добавить ограничение в учебной базе и отправить `POST /subscribe` с `ticker=FAIL`.
+
+```sql
+ALTER TABLE subscription_events ADD CONSTRAINT demo_event_failure CHECK (ticker <> 'FAIL');
+```
+
+После запроса обе выборки пусты. Снять ограничение и повторить запрос.
+
+```sql
+SELECT * FROM subscriptions WHERE user_id = 'sergey' AND ticker = 'FAIL';
+SELECT * FROM subscription_events WHERE user_id = 'sergey' AND ticker = 'FAIL';
+ALTER TABLE subscription_events DROP CONSTRAINT demo_event_failure;
+```
+
+## Страница избранного
+
+```sql
+SELECT ticker FROM subscriptions
+WHERE user_id = ? AND starts_with(ticker, ?)
+ORDER BY ticker
+LIMIT ? OFFSET ?;
+```
+
+| Механизм | Что меняет | Пример |
+| --- | --- | --- |
+| LIMIT / OFFSET в SQL | Какие строки попадут на страницу | Вторая страница по две строки: LIMIT 2 OFFSET 2 |
+| fetchSize в pgJDBC | Сколько строк драйвер запрашивает за раз | CursorDemo: 10 000 строк, порции по 128, сумма 50 005 000 |
+
+Для курсорного чтения в демо используются `setAutoCommit(false)`, `TYPE_FORWARD_ONLY` и положительный `setFetchSize`. После чтения страницы репозиторий возвращает соединение в пул. Цены для выбранных тикеров загружаются уже без открытого соединения с БД.
+
+<details>
+<summary>Оба метода JdbcSubscriptionRepository целиком</summary>
 
 ```java
 @Override
@@ -70,34 +153,6 @@ public boolean subscribe(String userId, String ticker) {
 }
 ```
 
-Два одновременных POST проходят ту же проверку уникальности в PostgreSQL. Первый успешный запрос создаёт строку и событие, повтор возвращает `false`. На брейкпоинте перед `commit()` выполните SELECT из другой сессии IDEA и проверьте, когда станут видны обе строки.
-
-### Проверка rollback
-
-В SQL-консоли добавьте временное ограничение для тикера FAIL. На чистой учебной базе этот тикер свободен. Если вы уже проходили упражнение, выберите другой свободный тикер и замените FAIL во всех трёх шагах.
-
-```sql
-ALTER TABLE subscription_events
-    ADD CONSTRAINT demo_event_failure CHECK (ticker <> 'FAIL');
-```
-
-Отправьте POST /subscribe для FAIL. Первый INSERT проходит, второй нарушает ограничение. На строке `connection.rollback()` посмотрите `failure.getSQLState()`, ожидаем `23514`. После завершения запроса проверьте в SQL-консоли обе таблицы. У обеих выборок ожидаем ноль строк.
-
-```sql
-SELECT * FROM subscriptions WHERE ticker = 'FAIL';
-SELECT * FROM subscription_events WHERE ticker = 'FAIL';
-```
-
-Снимите ограничение. Повторите POST дважды для одного пользователя и снова выполните оба SELECT. В каждой таблице появится по одной строке.
-
-```sql
-ALTER TABLE subscription_events DROP CONSTRAINT demo_event_failure;
-```
-
-### Чтение страницы
-
-Запишите запрос в SQL-консоли с конкретным пользователем и префиксом. Перенесите его в Java и передайте значения через параметры. `starts_with` проверяет буквальное начало строки. Порядок тикеров с разрешёнными ASCII-символами задаёт сортировка колонки `COLLATE "C"` в схеме. Есть ли смысл отправлять запрос котировок для тикера, который оказался за пределами выбранной страницы?
-
 ```java
 @Override
 public List<String> find(String userId, String tickerPrefix, int offset, int limit) {
@@ -127,16 +182,4 @@ public List<String> find(String userId, String tickerPrefix, int offset, int lim
 }
 ```
 
-Проверьте пустой префикс, непустой префикс и вторую страницу. Во время запросов к поставщикам соединение уже вернулось в пул. Перезапустите Tomcat и убедитесь, что список сохранился.
-
-Для автоматической проверки обоих методов откройте `JdbcSubscriptionRepositoryTest` и добавьте в **VM options** конфигурации JUnit `-Djdbc.practice=true`. Если БД отличается от локальной из Compose, передайте тот же внешний файл настроек, что использует приложение. Для каждого теста создаётся и удаляется своя схема. Тот же запуск из корня проекта выглядит так.
-
-```sh
-mvn -pl advanced -Dtest=JdbcSubscriptionRepositoryTest -Djdbc.practice=true test
-```
-
-## 105-110 минут. Как драйвер читает большую выборку
-
-Запустите `CursorDemo.main`. PostgreSQL создаст 10 000 чисел через `generate_series`. Поставьте условный брейкпоинт в теле цикла на `rows == 128` и откройте в отладчике `ResultSet`. Результат читается вперёд, `fetchSize=128`, autocommit выключен, запрос содержит один SELECT. Драйвер получает следующую порцию по мере исчерпания предыдущей. Сумма всех значений равна 50 005 000. Измените `fetchSize` на 0 и сравните содержимое клиентского буфера на первой строке. Верните 128 после показа. [Курсорное чтение в pgJDBC](https://jdbc.postgresql.org/documentation/query/#getting-results-based-on-a-cursor).
-
-Спросите, какую часть данных увидит клиент с `LIMIT 10`, и сколько строк обработает `CursorDemo` при `fetchSize=10`. Первый параметр ограничивает итоговую выборку, второй регулирует размер порции между PostgreSQL и драйвером.
+</details>

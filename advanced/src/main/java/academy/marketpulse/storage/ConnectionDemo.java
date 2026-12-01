@@ -12,6 +12,8 @@ import org.postgresql.ds.PGSimpleDataSource;
 public final class ConnectionDemo {
     public static void main(String[] args) throws SQLException {
         var settings = AppSettings.load();
+        DriverManager.drivers().forEach(driver ->
+                System.out.println("JDBC-драйвер: " + driver.getClass().getName()));
         for (int i = 0; i < 3; i++) {
             try (var connection = DriverManager.getConnection(
                     settings.jdbcUrl(), settings.dbUser(), settings.dbPassword())) {
@@ -50,6 +52,19 @@ public final class ConnectionDemo {
             }
             try (var connection = pool.getConnection()) {
                 System.out.println("Соединение снова доступно, PID = " + backendPid(connection));
+                showTickerFilter(connection, "SBER", "SB");
+            }
+        }
+    }
+
+    private static void showTickerFilter(Connection connection, String ticker, String prefix) throws SQLException {
+        try (var select = connection.prepareStatement("SELECT starts_with(?, ?) AS matches")) {
+            select.setString(1, ticker);
+            select.setString(2, prefix);
+            try (var result = select.executeQuery()) {
+                result.next();
+                System.out.printf("Тикер %s, фильтр %s, совпадение: %b%n",
+                        ticker, prefix, result.getBoolean("matches"));
             }
         }
     }
