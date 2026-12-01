@@ -1,5 +1,8 @@
 package academy.marketpulse.web;
 
+import static academy.marketpulse.service.TraceContext.HEADER;
+import static academy.marketpulse.service.TraceContext.MDC_KEY;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpFilter;
@@ -11,8 +14,6 @@ import java.util.regex.Pattern;
 import org.slf4j.MDC;
 
 public final class TraceFilter extends HttpFilter {
-    static final String HEADER = "X-Trace-Id";
-    static final String MDC_KEY = "trace_id";
     private static final Pattern TRACE_ID = Pattern.compile("[a-zA-Z0-9._-]{1,80}");
 
     @Override

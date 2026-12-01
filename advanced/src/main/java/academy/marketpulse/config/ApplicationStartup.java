@@ -2,9 +2,9 @@ package academy.marketpulse.config;
 
 import academy.marketpulse.storage.RepositoryProvider;
 import academy.marketpulse.web.AccessLogFilter;
-import academy.marketpulse.web.AsyncDemoServlet;
 import academy.marketpulse.web.BasicAuthFilter;
 import academy.marketpulse.web.HomeServlet;
+import academy.marketpulse.web.SubscribeServlet;
 import academy.marketpulse.web.SubscriptionServlet;
 import academy.marketpulse.web.TraceFilter;
 import com.google.inject.Guice;
@@ -56,8 +56,8 @@ public final class ApplicationStartup implements ServletContextListener {
             registerFilter(context, injector.getInstance(AccessLogFilter.class));
             registerFilter(context, injector.getInstance(BasicAuthFilter.class));
             registerServlet(context, injector.getInstance(HomeServlet.class), "/home");
-            registerServlet(context, injector.getInstance(SubscriptionServlet.class), "/subscribe", "/subscriptions");
-            registerServlet(context, injector.getInstance(AsyncDemoServlet.class), "/demo/async");
+            registerServlet(context, injector.getInstance(SubscribeServlet.class), "/subscribe");
+            registerServlet(context, injector.getInstance(SubscriptionServlet.class), "/subscriptions");
         } catch (RuntimeException | Error failure) {
             releaseResources(context);
             throw failure;

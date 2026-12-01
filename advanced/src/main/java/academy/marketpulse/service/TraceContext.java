@@ -5,6 +5,9 @@ import java.util.function.Supplier;
 import org.slf4j.MDC;
 
 public final class TraceContext {
+    public static final String HEADER = "X-Trace-Id";
+    public static final String MDC_KEY = "trace_id";
+
     private TraceContext() {
     }
 

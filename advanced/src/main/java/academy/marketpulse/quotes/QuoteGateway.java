@@ -1,10 +1,12 @@
 package academy.marketpulse.quotes;
 
+import academy.marketpulse.service.TraceContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -42,10 +44,14 @@ public final class QuoteGateway {
     }
 
     private <T> Optional<T> get(String path, Function<JsonNode, T> decode) {
-        var request = HttpRequest.newBuilder(baseUri.resolve(path)).timeout(Duration.ofSeconds(2)).GET().build();
+        var request = HttpRequest.newBuilder(baseUri.resolve(path)).timeout(Duration.ofSeconds(2)).GET();
+        String traceId = MDC.get(TraceContext.MDC_KEY);
+        if (traceId != null) {
+            request.header(TraceContext.HEADER, traceId);
+        }
         try {
             LOG.debug("GET {}", path);
-            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 LOG.debug("{} вернул HTTP {}", path, response.statusCode());
                 return Optional.empty();

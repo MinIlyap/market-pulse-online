@@ -10,10 +10,6 @@
     </parent>
     <artifactId>advanced</artifactId>
     <packaging>war</packaging>
-    <properties>
-        <tomcat.port>8080</tomcat.port>
-        <tomcat.jvmargs></tomcat.jvmargs>
-    </properties>
     <dependencies>
         <dependency>
             <groupId>jakarta.servlet</groupId>
@@ -78,36 +74,6 @@
             <plugin>
                 <artifactId>maven-war-plugin</artifactId>
                 <version>3.4.0</version>
-            </plugin>
-            <plugin>
-                <groupId>org.codehaus.cargo</groupId>
-                <artifactId>cargo-maven3-plugin</artifactId>
-                <version>1.10.30</version>
-                <configuration>
-                    <container>
-                        <containerId>tomcat10x</containerId>
-                        <artifactInstaller>
-                            <groupId>org.apache.tomcat</groupId>
-                            <artifactId>tomcat</artifactId>
-                            <version>10.1.62</version>
-                        </artifactInstaller>
-                    </container>
-                    <configuration>
-                        <type>standalone</type>
-                        <properties>
-                            <cargo.servlet.port>${tomcat.port}</cargo.servlet.port>
-                            <cargo.jvmargs>${tomcat.jvmargs}</cargo.jvmargs>
-                        </properties>
-                    </configuration>
-                    <deployables>
-                        <deployable>
-                            <groupId>academy.backend</groupId>
-                            <artifactId>advanced</artifactId>
-                            <type>war</type>
-                            <properties><context>ROOT</context></properties>
-                        </deployable>
-                    </deployables>
-                </configuration>
             </plugin>
         </plugins>
     </build>

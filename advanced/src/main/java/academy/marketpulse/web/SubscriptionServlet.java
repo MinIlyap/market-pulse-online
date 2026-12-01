@@ -18,27 +18,24 @@ public final class SubscriptionServlet extends HttpServlet {
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if (!"/subscribe".equals(request.getServletPath())) {
-            methodNotAllowed(response, "GET");
-            return;
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            loadPage(request, response);
+        } catch (UnsupportedOperationException unfinished) {
+            json.error(response, HttpServletResponse.SC_NOT_IMPLEMENTED, unfinished.getMessage());
         }
-        // Практика: сохранить подписку авторизованного пользователя.
-        json.error(response, HttpServletResponse.SC_NOT_IMPLEMENTED, "На занятии реализуем POST /subscribe");
+    }
+
+    private void loadPage(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // TODO: разобрать ticker, page, size через PageInput.from и проверить DTO через json.valid.
+        // Взять userId из запроса, вызвать startAsync() и запустить service.cardsAsync(...).
+        // Вернуть управление Tomcat. При завершении вычисления записать JSON или ошибку и вызвать complete().
+        throw new UnsupportedOperationException("На занятии реализуем GET /subscriptions");
     }
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if (!"/subscriptions".equals(request.getServletPath())) {
-            methodNotAllowed(response, "POST");
-            return;
-        }
-        // Практика: вернуть страницу карточек избранного.
-        json.error(response, HttpServletResponse.SC_NOT_IMPLEMENTED, "На занятии реализуем GET /subscriptions");
-    }
-
-    private void methodNotAllowed(HttpServletResponse response, String allow) throws IOException {
-        response.setHeader("Allow", allow);
-        json.error(response, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Допустимый метод: " + allow);
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setHeader("Allow", "GET");
+        json.error(response, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Допустимый метод: GET");
     }
 }

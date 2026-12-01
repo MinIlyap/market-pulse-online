@@ -10,7 +10,7 @@ GET {{base}}/subscriptions
 GET {{base}}/home
 Authorization: Basic {{user}} {{password}}
 
-### На старте 501. После реализации первый POST вернёт 201, повторный 200
+### Готовая ручка. Первый POST вернёт 201, повторный 200
 POST {{base}}/subscribe
 Authorization: Basic {{user}} {{password}}
 Content-Type: application/x-www-form-urlencoded
@@ -77,10 +77,6 @@ Authorization: Basic {{user}} {{password}}
 
 ### Другой метод для записи даст 405 и Allow: POST
 GET {{base}}/subscribe
-Authorization: Basic {{user}} {{password}}
-
-### Готовая демонстрация startAsync и complete
-GET {{base}}/demo/async
 Authorization: Basic {{user}} {{password}}
 
 ### Очистить журнал учебного WireMock перед повтором запроса страницы
