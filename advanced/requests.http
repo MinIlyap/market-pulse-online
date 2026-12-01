@@ -11,21 +11,27 @@ POST {{base}}/subscribe
 Authorization: Basic {{user}} {{password}}
 Content-Type: application/json
 
-{"ticker": "T"}
+{
+  "ticker": "T"
+}
 
 ### Пустой тикер. Пользователь получает 400 с объяснением
 POST {{base}}/subscribe
 Authorization: Basic {{user}} {{password}}
 Content-Type: application/json
 
-{"ticker": ""}
+{
+  "ticker": ""
+}
 
 ### Добавляем вторую бумагу, чтобы проверить фильтр и пагинацию
 POST {{base}}/subscribe
 Authorization: Basic {{user}} {{password}}
 Content-Type: application/json
 
-{"ticker": "GAZP"}
+{
+  "ticker": "GAZP"
+}
 
 ### 3. Открываем первую страницу. Пока GET не реализован, он возвращает 501
 GET {{base}}/subscriptions?page=0&size=1

@@ -1,6 +1,7 @@
 package academy.marketpulse.web.input;
 
 import jakarta.validation.constraints.Pattern;
+
 import java.util.Locale;
 
 public record SubscriptionInput(

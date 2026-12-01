@@ -4,7 +4,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 final class JdbcTransactions {
-    private JdbcTransactions() {}
+    private JdbcTransactions() {
+    }
 
     static void rollback(Connection connection, SQLException originalFailure) {
         try {

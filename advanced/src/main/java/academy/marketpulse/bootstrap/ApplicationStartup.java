@@ -11,13 +11,10 @@ import academy.marketpulse.web.filter.BasicAuthFilter;
 import academy.marketpulse.web.filter.TraceFilter;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
-import jakarta.servlet.DispatcherType;
-import jakarta.servlet.Filter;
-import jakarta.servlet.Servlet;
-import jakarta.servlet.ServletContext;
-import jakarta.servlet.ServletContextEvent;
-import jakarta.servlet.ServletContextListener;
+import jakarta.servlet.*;
 import jakarta.validation.Validation;
+import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
+
 import java.net.http.HttpClient;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -27,10 +24,32 @@ import java.util.Deque;
 import java.util.EnumSet;
 import java.util.ServiceLoader;
 import java.util.concurrent.Executors;
-import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 
 public final class ApplicationStartup implements ServletContextListener {
     private final Deque<AutoCloseable> resources = new ArrayDeque<>();
+
+    private static Storage openStorage(AppSettings settings) {
+        for (var provider : ServiceLoader.load(RepositoryProvider.class)) {
+            if (provider.name().equals(settings.repository())) {
+                return provider.open(settings);
+            }
+        }
+        throw new IllegalArgumentException("Неизвестный провайдер репозитория: " + settings.repository());
+    }
+
+    private static void registerServlet(ServletContext context, Servlet servlet, String path) {
+        var registration = context.addServlet(servlet.getClass().getSimpleName(), servlet);
+        registration.setLoadOnStartup(1);
+        var conflicts = registration.addMapping(path);
+        if (!conflicts.isEmpty()) {
+            throw new IllegalStateException("Маршрут уже зарегистрирован: " + conflicts);
+        }
+    }
+
+    private static void registerFilter(ServletContext context, Filter filter) {
+        var registration = context.addFilter(filter.getClass().getSimpleName(), filter);
+        registration.addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), true, "/*");
+    }
 
     @Override
     public void contextInitialized(ServletContextEvent event) {
@@ -60,32 +79,9 @@ public final class ApplicationStartup implements ServletContextListener {
                 settings, storage.repository(), http, executor, validators.getValidator()));
     }
 
-    private static Storage openStorage(AppSettings settings) {
-        for (var provider : ServiceLoader.load(RepositoryProvider.class)) {
-            if (provider.name().equals(settings.repository())) {
-                return provider.open(settings);
-            }
-        }
-        throw new IllegalArgumentException("Неизвестный провайдер репозитория: " + settings.repository());
-    }
-
     private <T extends AutoCloseable> T manage(T resource) {
         resources.push(resource);
         return resource;
-    }
-
-    private static void registerServlet(ServletContext context, Servlet servlet, String path) {
-        var registration = context.addServlet(servlet.getClass().getSimpleName(), servlet);
-        registration.setLoadOnStartup(1);
-        var conflicts = registration.addMapping(path);
-        if (!conflicts.isEmpty()) {
-            throw new IllegalStateException("Маршрут уже зарегистрирован: " + conflicts);
-        }
-    }
-
-    private static void registerFilter(ServletContext context, Filter filter) {
-        var registration = context.addFilter(filter.getClass().getSimpleName(), filter);
-        registration.addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), true, "/*");
     }
 
     @Override

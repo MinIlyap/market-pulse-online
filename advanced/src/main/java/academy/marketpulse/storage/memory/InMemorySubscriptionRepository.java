@@ -1,11 +1,8 @@
 package academy.marketpulse.storage.memory;
 
 import academy.marketpulse.storage.SubscriptionRepository;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableSet;
-import java.util.TreeSet;
+
+import java.util.*;
 
 public final class InMemorySubscriptionRepository implements SubscriptionRepository {
     private final Map<String, NavigableSet<String>> subscriptions = new HashMap<>();

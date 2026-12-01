@@ -1,12 +1,13 @@
 package academy.marketpulse.storage.jdbc;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
-import javax.sql.DataSource;
 
 final class PostgresSchema {
-    private PostgresSchema() {}
+    private PostgresSchema() {
+    }
 
     static void initialize(DataSource dataSource) throws IOException, SQLException {
         String schemaSql = readSchema();

@@ -1,6 +1,8 @@
 package academy.marketpulse.storage;
 
-/** Bootstrap держит хранилище до остановки приложения, затем возвращает его ресурсы. */
+/**
+ * Bootstrap держит хранилище до остановки приложения, затем возвращает его ресурсы.
+ */
 public interface Storage extends AutoCloseable {
     SubscriptionRepository repository();
 

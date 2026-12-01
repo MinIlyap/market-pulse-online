@@ -1,17 +1,18 @@
 package academy.marketpulse.web.filter;
 
-import static academy.marketpulse.tracing.TraceContext.HEADER;
-import static academy.marketpulse.tracing.TraceContext.MDC_KEY;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
+
 import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import org.slf4j.MDC;
+
+import static academy.marketpulse.tracing.TraceContext.HEADER;
+import static academy.marketpulse.tracing.TraceContext.MDC_KEY;
 
 public final class TraceFilter extends HttpFilter {
     private static final Pattern TRACE_ID = Pattern.compile("[a-zA-Z0-9._-]{1,80}");

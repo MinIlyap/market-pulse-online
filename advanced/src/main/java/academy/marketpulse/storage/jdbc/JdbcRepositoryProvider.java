@@ -6,10 +6,21 @@ import academy.marketpulse.storage.Storage;
 import academy.marketpulse.storage.SubscriptionRepository;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+
 import java.io.IOException;
 import java.sql.SQLException;
 
 public final class JdbcRepositoryProvider implements RepositoryProvider {
+    private static HikariDataSource createPool(AppSettings settings) {
+        var config = new HikariConfig();
+        config.setDriverClassName(org.postgresql.Driver.class.getName());
+        config.setJdbcUrl(settings.jdbcUrl());
+        config.setUsername(settings.dbUser());
+        config.setPassword(settings.dbPassword());
+        config.setMaximumPoolSize(settings.poolSize());
+        return new HikariDataSource(config);
+    }
+
     @Override
     public String name() {
         return "jdbc";
@@ -25,16 +36,6 @@ public final class JdbcRepositoryProvider implements RepositoryProvider {
             pool.close();
             throw new IllegalStateException("Не удалось подготовить хранилище PostgreSQL", failure);
         }
-    }
-
-    private static HikariDataSource createPool(AppSettings settings) {
-        var config = new HikariConfig();
-        config.setDriverClassName(org.postgresql.Driver.class.getName());
-        config.setJdbcUrl(settings.jdbcUrl());
-        config.setUsername(settings.dbUser());
-        config.setPassword(settings.dbPassword());
-        config.setMaximumPoolSize(settings.poolSize());
-        return new HikariDataSource(config);
     }
 
     private record JdbcStorage(SubscriptionRepository repository, HikariDataSource pool) implements Storage {

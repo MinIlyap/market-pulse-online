@@ -4,5 +4,7 @@
     <listener>
         <listener-class>academy.marketpulse.bootstrap.ApplicationStartup</listener-class>
     </listener>
-    <welcome-file-list><welcome-file>home</welcome-file></welcome-file-list>
+    <welcome-file-list>
+        <welcome-file>home</welcome-file>
+    </welcome-file-list>
 </web-app>

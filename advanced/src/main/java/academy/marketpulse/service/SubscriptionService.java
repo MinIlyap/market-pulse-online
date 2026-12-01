@@ -7,6 +7,7 @@ import academy.marketpulse.quotes.client.QuoteGateway;
 import academy.marketpulse.storage.SubscriptionRepository;
 import academy.marketpulse.tracing.TraceContext;
 import com.google.inject.Inject;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,11 @@ public final class SubscriptionService {
         this.repository = repository;
         this.quotes = quotes;
         this.executor = executor;
+    }
+
+    private static <T> CompletableFuture<List<T>> inOrder(List<CompletableFuture<T>> tasks) {
+        return CompletableFuture.allOf(tasks.toArray(CompletableFuture<?>[]::new))
+                .thenApply(done -> tasks.stream().map(CompletableFuture::join).toList());
     }
 
     public boolean subscribe(String userId, String ticker) {
@@ -52,10 +58,5 @@ public final class SubscriptionService {
 
     private <T> CompletableFuture<T> submit(Supplier<T> request) {
         return CompletableFuture.supplyAsync(TraceContext.capture(request), executor);
-    }
-
-    private static <T> CompletableFuture<List<T>> inOrder(List<CompletableFuture<T>> tasks) {
-        return CompletableFuture.allOf(tasks.toArray(CompletableFuture<?>[]::new))
-                .thenApply(done -> tasks.stream().map(CompletableFuture::join).toList());
     }
 }

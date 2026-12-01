@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -25,7 +26,9 @@ public final class JsonHttp {
         this.validator = validator;
     }
 
-    /** Возвращает пустой результат, если клиенту уже отправлена ошибка. */
+    /**
+     * Возвращает пустой результат, если клиенту уже отправлена ошибка.
+     */
     public <T> Optional<T> readValidatedBody(HttpServletRequest request, HttpServletResponse response,
                                              Class<T> type) throws IOException {
         String contentType = request.getContentType();

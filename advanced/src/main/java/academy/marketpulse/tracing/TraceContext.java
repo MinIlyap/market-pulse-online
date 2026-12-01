@@ -1,8 +1,9 @@
 package academy.marketpulse.tracing;
 
+import org.slf4j.MDC;
+
 import java.util.Map;
 import java.util.function.Supplier;
-import org.slf4j.MDC;
 
 public final class TraceContext {
     public static final String HEADER = "X-Trace-Id";
@@ -11,7 +12,9 @@ public final class TraceContext {
     private TraceContext() {
     }
 
-    /** Снимок делаем в потоке, который передаёт задачу исполнителю. */
+    /**
+     * Снимок делаем в потоке, который передаёт задачу исполнителю.
+     */
     public static <T> Supplier<T> capture(Supplier<T> task) {
         Map<String, String> captured = MDC.getCopyOfContextMap();
         return () -> {
