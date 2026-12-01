@@ -1,7 +1,6 @@
 package academy.marketpulse.quotes;
 
 import academy.marketpulse.service.TraceContext;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -23,13 +22,14 @@ import java.util.function.Function;
 
 public final class QuoteGateway {
     private static final Logger LOG = LoggerFactory.getLogger(QuoteGateway.class);
-    private final ObjectMapper json = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private final ObjectMapper json;
     private final HttpClient http;
     private final URI baseUri;
 
-    public QuoteGateway(HttpClient http, URI baseUri) {
+    public QuoteGateway(HttpClient http, URI baseUri, ObjectMapper json) {
         this.http = http;
         this.baseUri = baseUri;
+        this.json = json;
     }
 
     public Optional<String> name(String ticker) {

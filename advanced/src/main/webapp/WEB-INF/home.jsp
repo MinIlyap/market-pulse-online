@@ -1,4 +1,4 @@
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" session="false" %>
 <!doctype html>
 <html lang="ru">
 <head>
@@ -113,7 +113,9 @@
     button.disabled = true;
     try {
       const result = await fetchJson(subscribe.action, {
-        method: 'POST', body: new URLSearchParams(new FormData(subscribe))
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ticker: new FormData(subscribe).get('ticker')})
       });
       saveStatus.textContent = result.status === 201
         ? 'Добавлена подписка на ' + result.body.ticker

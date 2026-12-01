@@ -29,13 +29,10 @@ public final class SubscriptionService {
         return repository.subscribe(userId, ticker);
     }
 
-    /** JDBC и внешние вызовы выполняются в рабочих потоках. Порядок карточек задаёт репозиторий. */
-    public CompletableFuture<List<QuoteCard>> cardsAsync(String userId, String tickerPrefix, int offset, int limit) {
-        return submit(() -> {
-            var tickers = repository.find(userId, tickerPrefix, offset, limit);
-            var cards = tickers.stream().map(this::loadCard).toList();
-            return inOrder(cards);
-        }).thenCompose(page -> page);
+    public List<QuoteCard> cards(String userId, String tickerPrefix, int offset, int limit) {
+        var tickers = repository.find(userId, tickerPrefix, offset, limit);
+        var cards = tickers.stream().map(this::loadCard).toList();
+        return inOrder(cards).join();
     }
 
     private CompletableFuture<QuoteCard> loadCard(String ticker) {

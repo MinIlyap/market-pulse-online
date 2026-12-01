@@ -21,6 +21,10 @@ public final class JsonResponses {
     }
 
     public boolean valid(Object input, HttpServletResponse response) throws IOException {
+        if (input == null) {
+            error(response, HttpServletResponse.SC_BAD_REQUEST, "Передайте данные запроса в JSON-объекте");
+            return false;
+        }
         var violations = validator.validate(input);
         if (violations.isEmpty()) {
             return true;

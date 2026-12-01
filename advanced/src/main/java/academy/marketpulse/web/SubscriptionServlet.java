@@ -27,9 +27,9 @@ public final class SubscriptionServlet extends HttpServlet {
     }
 
     private void loadPage(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        // TODO: разобрать ticker, page, size через PageInput.from и проверить DTO через json.valid.
-        // Взять userId из запроса, вызвать startAsync() и запустить service.cardsAsync(...).
-        // Вернуть управление Tomcat. При завершении вычисления записать JSON или ошибку и вызвать complete().
+        // TODO: прочитать ticker, page и size через PageInput.from и проверить параметры через json.valid.
+        // BasicAuthFilter уже положил пользователя в атрибут запроса BasicAuthFilter.USER_ID.
+        // Вызвать service.cards для выбранной страницы и записать полученный список в JSON со статусом 200.
         throw new UnsupportedOperationException("На занятии реализуем GET /subscriptions");
     }
 

@@ -66,7 +66,6 @@ public final class ApplicationStartup implements ServletContextListener {
 
     private static void registerServlet(ServletContext context, Servlet servlet, String... paths) {
         var registration = context.addServlet(servlet.getClass().getSimpleName(), servlet);
-        registration.setAsyncSupported(true);
         registration.setLoadOnStartup(1);
         var conflicts = registration.addMapping(paths);
         if (!conflicts.isEmpty()) {
@@ -76,7 +75,6 @@ public final class ApplicationStartup implements ServletContextListener {
 
     private static void registerFilter(ServletContext context, Filter filter) {
         var registration = context.addFilter(filter.getClass().getSimpleName(), filter);
-        registration.setAsyncSupported(true);
         registration.addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), true, "/*");
     }
 

@@ -19,14 +19,28 @@ docker compose up -d --build --wait
 | Журнал WireMock | http://localhost:8089/__admin/requests |
 | Database в IDEA | `jdbc:postgresql://localhost:5432/marketpulse`, пользователь и пароль `marketpulse` |
 
-После изменения Java-кода пересоберите сервис: `docker compose up -d --build --wait app`. После реализации JDBC переключите хранилище для оставшейся части занятия:
+## Итерация из IDEA
+
+Для работы с локальным WAR нужны Maven и JDK 25. В терминале IDEA проверьте `mvn -version`. До занятия выполните первый запуск из раздела выше и один раз запустите [rebuild-app.sh](rebuild-app.sh), чтобы Maven скачал зависимости.
+
+После реализации GET выполните из корня проекта:
+
+```sh
+./rebuild-app.sh
+```
+
+Скрипт собирает WAR локально. [Дополнительная конфигурация Compose](docker/compose.live.yaml) монтирует его в готовый образ Tomcat. При каждом вызове заново создаётся только контейнер приложения. Обновите `/home` и добавьте тикер снова, так как на этом этапе список хранится в памяти.
+
+После реализации всех четырёх методов JDBC переключите хранилище и запустите ту же команду:
 
 ```sh
 export MARKETPULSE_REPOSITORY=jdbc
-docker compose up -d --build --wait app
+./rebuild-app.sh
 ```
 
-При старте JDBC-провайдер применяет [schema.sql](advanced/src/main/resources/schema.sql). Для проверки сохранности подписок выполните `docker compose restart app`. После занятия выполните `docker compose down`; данные останутся в томе PostgreSQL. Чтобы вернуться к первому этапу, выполните `unset MARKETPULSE_REPOSITORY` и снова поднимите стек.
+При старте JDBC-провайдер применяет [schema.sql](advanced/src/main/resources/schema.sql). Подпишитесь на бумагу, выполните `docker compose restart app` и после готовности Tomcat снова откройте страницу. PostgreSQL хранит подписки в именованном томе. Для возврата к первому этапу выполните `unset MARKETPULSE_REPOSITORY` и `./rebuild-app.sh`. После занятия остановите стенд командой `docker compose down`.
+
+Полная контейнерная сборка по-прежнему доступна через `docker compose up -d --build --wait app`. Она удобна для первого запуска и работы без локального Maven.
 
 Для подключения отладчика запустите стек с дополнительной конфигурацией и подключите в IDEA **Отладка Market Pulse** к `localhost:5005`:
 
@@ -42,3 +56,10 @@ docker compose -f compose.yaml -f docker/compose.debug.yaml up -d --build --wait
 2. [Трассировка и логирование](<advanced/docs/materials/seminar13/Трассировка и логирование.md>)
 3. [JDBC](<advanced/docs/materials/seminar13/JDBC.md>)
 4. [Java EE и Spring](<advanced/docs/materials/seminar13/Java EE и Spring.md>)
+
+
+Стартовая ветка для группы - `seminar13`. Ветка ведущего - `seminar13_impl`. Во время занятия можно посмотреть готовые методы из текущего рабочего дерева:
+
+```sh
+git diff seminar13...seminar13_impl -- advanced/src/main/java
+```

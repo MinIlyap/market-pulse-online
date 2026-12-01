@@ -2,6 +2,7 @@ package academy.marketpulse.config;
 
 import academy.marketpulse.quotes.QuoteGateway;
 import academy.marketpulse.storage.SubscriptionRepository;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -28,12 +29,16 @@ final class MarketPulseModule extends AbstractModule {
 
     @Override
     protected void configure() {
+        var mapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        bind(ObjectMapper.class).toInstance(mapper);
         bind(AppSettings.class).toInstance(settings);
         bind(SubscriptionRepository.class).toInstance(repository);
-        bind(QuoteGateway.class).toInstance(new QuoteGateway(http, settings.quotesUrl()));
+        bind(QuoteGateway.class).toInstance(new QuoteGateway(http, settings.quotesUrl(), mapper));
         bind(ExecutorService.class).toInstance(executor);
         bind(Validator.class).toInstance(validator);
-        bind(ObjectMapper.class).toInstance(new ObjectMapper().registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS));
     }
 }
