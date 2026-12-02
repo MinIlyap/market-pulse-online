@@ -1,12 +1,13 @@
 services:
   app:
-    build: .
+    image: tomcat:10.1.62-jdk25-temurin-noble
     ports:
       - "127.0.0.1:8080:8080"
     environment:
       MARKETPULSE_CONFIG: /usr/local/tomcat/conf/marketpulse.properties
       MARKETPULSE_REPOSITORY: ${MARKETPULSE_REPOSITORY:-memory}
     volumes:
+      - ./docker/webapps:/usr/local/tomcat/webapps
       - ./docker/marketpulse.properties:/usr/local/tomcat/conf/marketpulse.properties:ro
     depends_on:
       - postgres

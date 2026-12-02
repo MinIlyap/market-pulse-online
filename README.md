@@ -10,15 +10,17 @@
 mvn clean package
 ```
 
-Когда появится `advanced/target/market-pulse.war`, поднимите стенд из корня проекта:
+Когда появится `advanced/target/market-pulse.war`, опубликуйте его и поднимите стенд из корня проекта:
 
 ```sh
-docker compose up -d --build
+./rebuild-app.sh
 ```
 
-Если уже запущен стенд со старым именем сервиса `quotes`, при этом обновлении добавьте к команде `--remove-orphans`, чтобы освободить порт 8089 для `quotes-api`.
+Если в этом проекте ещё работает старый сервис `quotes`, для первого запуска используйте `COMPOSE_REMOVE_ORPHANS=true ./rebuild-app.sh`. Compose удалит устаревший контейнер и освободит порт 8089 для `quotes-api`.
 
-[Dockerfile](Dockerfile) копирует готовый WAR в образ Tomcat как `/usr/local/tomcat/webapps/ROOT.war`. [Compose](compose.yaml) запускает приложение, PostgreSQL и WireMock. Tomcat обращается к WireMock по адресу `http://quotes-api:8080`. После `up -d` Tomcat ещё может разворачивать приложение. Готовность видна по запросу авторизации на [странице избранного](http://localhost:8080/home). Войдите под учебной учётной записью `sergey` с паролем `seminar13`. В стартовой ветке POST создаёт подписку, а на месте списка отображается HTTP 501 до реализации GET.
+[Скрипт](rebuild-app.sh) публикует архив в `docker/webapps/ROOT.war` и выполняет `docker compose up -d`. [Compose](compose.yaml) подключает весь каталог к `/usr/local/tomcat/webapps` в готовом образе Tomcat и запускает PostgreSQL и WireMock. Из контейнера Tomcat WireMock доступен по адресу `http://quotes-api:8080`. Для сборки отдельного образа Tomcat со встроенным WAR в проекте есть [Dockerfile](Dockerfile).
+
+Когда Tomcat развернёт архив, на [странице избранного](http://localhost:8080/home) появится запрос авторизации. Войдите под учебной учётной записью `sergey` с паролем `seminar13`. В стартовой ветке POST создаёт подписку, а чтение списка возвращает HTTP 501 до реализации GET.
 
 | Что открыть | Адрес или команда |
 | --- | --- |
@@ -29,13 +31,16 @@ docker compose up -d --build
 
 ## Итерация из IDEA
 
-После изменения Java-кода или JSP снова соберите WAR в IDEA. Когда Maven закончит, из корня проекта выполните:
+После изменения Java-кода или JSP снова соберите WAR в IDEA и выполните `./rebuild-app.sh`. Если стек уже работает с теми же настройками, Tomcat подхватит новую версию в том же контейнере.
+
+Для показа горячего развёртывания можно вручную заменить архив и открыть журнал Tomcat. Обе команды выполняются из корня проекта.
 
 ```sh
-./rebuild-app.sh
+cp advanced/target/market-pulse.war docker/webapps/ROOT.war.tmp && mv -f docker/webapps/ROOT.war.tmp docker/webapps/ROOT.war
+docker compose logs -f app
 ```
 
-[Скрипт](rebuild-app.sh) проверяет наличие WAR и обновляет только сервис `app`. Когда WAR изменился, Docker пересобирает слой с архивом, а Compose пересоздаёт контейнер приложения. Обновите `/home` и добавьте тикер снова, так как на этом этапе список хранится в памяти.
+Благодаря атомарному переименованию Tomcat видит уже полностью скопированный архив. Через несколько секунд в логе появятся сообщения о повторном развёртывании корневого приложения. Его состояние в памяти сбросится. Добавьте тикер снова и откройте список. Реализованный `GET /subscriptions` вернёт `200` с карточками.
 
 После реализации четырёх методов JDBC соберите обновлённый WAR. Затем переключите хранилище и запустите приложение:
 
@@ -44,20 +49,20 @@ export MARKETPULSE_REPOSITORY=jdbc
 ./rebuild-app.sh
 ```
 
-При старте JDBC-провайдер применяет [schema.sql](advanced/src/main/resources/schema.sql). Подпишитесь на бумагу, выполните `docker compose restart app` и после готовности Tomcat снова откройте страницу. PostgreSQL хранит подписки в именованном томе. Для возврата к первому этапу выполните `unset MARKETPULSE_REPOSITORY` и `./rebuild-app.sh`. После занятия остановите стенд командой `docker compose down`.
+При старте JDBC-провайдер применяет [schema.sql](advanced/src/main/resources/schema.sql). Подпишитесь на бумагу, выполните `docker compose restart app` и после готовности Tomcat снова откройте страницу. PostgreSQL хранит подписки в именованном томе. Для возврата к первому этапу достаточно `unset MARKETPULSE_REPOSITORY` и `docker compose up -d app`. После занятия остановите стенд командой `docker compose down`.
 
-Для первого запуска сразу в режиме JDBC поднимите PostgreSQL командой `docker compose up -d postgres`. Когда база начнёт принимать подключения, следующие команды запустят весь стенд:
+Для первого запуска сразу в режиме JDBC соберите WAR и поднимите PostgreSQL командой `docker compose up -d postgres`. Когда база начнёт принимать подключения, следующие команды опубликуют WAR и запустят весь стенд:
 
 ```sh
 export MARKETPULSE_REPOSITORY=jdbc
-docker compose exec postgres pg_isready -h 127.0.0.1 -U marketpulse -d marketpulse && docker compose up -d --build
+docker compose exec postgres pg_isready -h 127.0.0.1 -U marketpulse -d marketpulse && ./rebuild-app.sh
 ```
 
-Для отладки соберите WAR, выберите дополнительную конфигурацию Compose и подключите в IDEA **Отладка Market Pulse** к `localhost:5005`. Пока переменная задана в этом терминале, `./rebuild-app.sh` тоже запускает Tomcat с отладчиком.
+Для отладки соберите WAR и опубликуйте его с дополнительной конфигурацией Compose. Затем подключите в IDEA **Отладка Market Pulse** к `localhost:5005`.
 
 ```sh
 export COMPOSE_FILE=compose.yaml:docker/compose.debug.yaml
-docker compose up -d --build
+./rebuild-app.sh
 ```
 
 ## Материалы для IDEA
