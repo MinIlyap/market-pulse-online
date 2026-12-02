@@ -10,41 +10,80 @@
 
 ## Как Java находит драйвер PostgreSQL?
 
-`DriverManager` находит JDBC-драйверы через SPI. В JAR pgJDBC файл `META-INF/services/java.sql.Driver` содержит имя `org.postgresql.Driver`. Этот драйвер открывает соединения для URL вида `jdbc:postgresql://postgres/marketpulse`. [DriverManager](https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/DriverManager.html), [pgJDBC](https://jdbc.postgresql.org/documentation/use/)
+```mermaid
+flowchart LR
+    J["JAR pgJDBC"] -->|"META-INF/services/java.sql.Driver"| D["org.postgresql.Driver"]
+    A["Приложение"] -->|"getConnection(url, …)"| M["DriverManager"]
+    M -->|"драйвер подходит для jdbc:postgresql:"| D
+    D -->|"открывает соединение"| P[(PostgreSQL)]
+```
 
-## Соединение на запрос или пул?
+При инициализации `DriverManager` ищет реализации `java.sql.Driver` через SPI. В JAR pgJDBC указан класс драйвера, а префикс JDBC URL позволяет выбрать его для подключения. [DriverManager](https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/DriverManager.html), [pgJDBC](https://jdbc.postgresql.org/documentation/use/)
 
-| Вызов | Откуда берётся соединение |
-|---|---|
-| `DriverManager.getConnection(url, user, password)` | Драйвер PostgreSQL создаёт соединение. |
-| `PGSimpleDataSource.getConnection()` | Каждый вызов открывает новое соединение с настройками из `DataSource`. |
-| `HikariDataSource.getConnection()` | Пул выдаёт свободное соединение или открывает новое в пределах лимита. `close()` возвращает исправное соединение в пул. |
+## Как установить соединение с БД?
 
-![Как рабочие потоки получают соединения через HikariCP и что происходит при исчерпании пула](images/jdbc-pool.png)
+| Способ | Что получаем | Во что это обходится |
+|---|---|---|
+| `DriverManager.getConnection(url, user, password)` | Прямой вызов. Удобен для разовой операции. | В pgJDBC каждый вызов открывает физическое соединение и проходит аутентификацию. |
+| `PGSimpleDataSource` | Настройки собраны в одном объекте. Репозиторий может принимать стандартный `DataSource`. | Каждое обращение к `getConnection()` по-прежнему открывает новое соединение. |
+| `HikariDataSource` | Пул переиспользует открытые соединения. `close()` возвращает исправное соединение в пул. | Соединения занимают ресурсы БД даже в простое. Если весь пул занят, запрос ждёт. |
 
-`maximumPoolSize` ограничивает число соединений с БД из одного пула, `connectionTimeout` ограничивает ожидание свободного соединения. Если потоки Tomcat одновременно запросят больше соединений, чем есть в пуле, часть потоков будет ждать. Репозиторий может принимать простой источник или пул через `javax.sql.DataSource`. [Источники соединений pgJDBC](https://jdbc.postgresql.org/documentation/datasource/), [параметры HikariCP](https://github.com/brettwooldridge/HikariCP#configuration-knobs-baby)
+Два основных метода `javax.sql.DataSource` возвращают один и тот же JDBC-интерфейс. [DataSource](https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/javax/sql/DataSource.html), [источники соединений pgJDBC](https://jdbc.postgresql.org/documentation/datasource/)
+
+```java
+Connection getConnection() throws SQLException;
+Connection getConnection(String username, String password) throws SQLException;
+```
+
+![Два соединения заняты. Третий запрос ждёт, пока первый вернёт соединение в пул](images/jdbc-pool.png)
+
+**Если пул занят.** `maximumPoolSize` задаёт лимит соединений, `connectionTimeout` ограничивает ожидание в `getConnection()`. Если свободное соединение так и не появится, поток Tomcat получит `SQLException`. В Market Pulse размер пула задаётся через `db.poolSize`. [Настройки HikariCP](https://github.com/brettwooldridge/HikariCP#configuration-knobs-baby)
 
 ## Откуда берутся таблицы?
 
-В режиме JDBC Market Pulse выполняет `schema.sql` при старте. `CREATE TABLE IF NOT EXISTS` допускает повторный запуск. Чтобы добавить колонку в существующую таблицу, потребуется `ALTER TABLE`.
+| Способ | Как работает | Плюс | Минус |
+|---|---|---|---|
+| SQL вручную | Разработчик выполняет DDL в консоли каждого окружения. | Удобно быстро проверить новую схему. | Легко пропустить изменение в одном из окружений. |
+| `schema.sql` на старте | Приложение выполняет один и тот же файл при запуске. | Новая БД сразу получает нужные таблицы. | Повторный запуск должен быть безопасным. Историю изменений придётся вести самим. |
+| Flyway | Выполняет версионные миграции по порядку, например `V2__add_index.sql`. Сохраняет версии и контрольные суммы. | Видно, какой скрипт уже применён в каждом окружении. | SQL с особенностями PostgreSQL привязан к диалекту. |
+| Liquibase | Хранит историю `changeset`. Изменения можно описать в SQL или через типовые операции, например `addColumn` в YAML. | Для типовых операций генерирует SQL под целевую СУБД. Можно добавить собственный SQL. | Нужно освоить формат. Специфичные для одной СУБД операции требуют отдельных условий или SQL. |
 
-Flyway и Liquibase ведут историю миграций в БД. При следующем запуске инструмент определяет, какие изменения ещё предстоит применить. [Flyway](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/flyway-schema-history-table), [Liquibase](https://docs.liquibase.com/concepts/tracking-tables/databasechangelog-table.html)
+В режиме JDBC Market Pulse открывает соединение через `PGSimpleDataSource` и выполняет `schema.sql` при старте. `CREATE TABLE IF NOT EXISTS` допускает повторный запуск. Новую колонку в существующую таблицу добавит отдельный `ALTER TABLE`. [Версионные миграции Flyway](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations), [changeset в Liquibase](https://docs.liquibase.com/concepts/changelogs/changeset.html)
 
-## Как выполняется SQL?
+## Как выполнить SQL-запрос?
 
-| Объект | Роль |
+| Объект | За что отвечает | Основные методы |
+|---|---|---|
+| `Connection` | Сеанс работы с БД | `createStatement()` создаёт команду, `close()` освобождает соединение. |
+| `Statement` | Выполнение текста SQL | `executeQuery(sql)` возвращает строки, `executeUpdate(sql)` для DML возвращает число изменённых строк. |
+| `ResultSet` | Чтение результата по строкам | `next()` переходит на следующую строку, `getString()` и `getLong()` читают её колонки. |
+
+```java
+String sql = "SELECT ticker, count(*) AS subscribers FROM subscriptions GROUP BY ticker";
+try (var connection = dataSource.getConnection();
+     var statement = connection.createStatement();
+     var rows = statement.executeQuery(sql)) {
+    while (rows.next()) {
+        counts.put(rows.getString("ticker"), rows.getLong("subscribers"));
+    }
+}
+```
+
+`try-with-resources` закрывает ресурсы в обратном порядке, в том числе при исключении. [Выполнение запросов в pgJDBC](https://jdbc.postgresql.org/documentation/query/)
+
+### Что меняет PreparedStatement?
+
+| Что меняется | Зачем |
 |---|---|
-| `Connection` | Соединение с БД и граница локальной транзакции |
-| `Statement` | Выполняет готовый текст SQL, например фиксированный DDL |
-| `PreparedStatement` | Отделяет параметры от текста команды. Введённое пользователем значение остаётся данными, даже если содержит кавычки |
-| `ResultSet` | Курсор по строкам результата. Первый `next()` ставит его на первую строку, если она есть |
+| Текст команды и значения передаются отдельно. | Конкатенация ввода пользователя с SQL открывает путь к SQL-инъекции. Привязанное значение `?` драйвер обрабатывает как данные. |
+| Один запрос можно выполнять с разными параметрами. | PostgreSQL может повторно использовать план. Это зависит от драйвера и выбора планировщика. |
 
 ```java
 String sql = "SELECT ticker FROM subscriptions WHERE user_id = ? ORDER BY ticker";
-try (Connection c = dataSource.getConnection();
-     PreparedStatement query = c.prepareStatement(sql)) {
+try (var connection = dataSource.getConnection();
+     var query = connection.prepareStatement(sql)) {
     query.setString(1, userId);
-    try (ResultSet rows = query.executeQuery()) {
+    try (var rows = query.executeQuery()) {
         while (rows.next()) {
             tickers.add(rows.getString("ticker"));
         }
@@ -52,24 +91,51 @@ try (Connection c = dataSource.getConnection();
 }
 ```
 
-Параметр `?` защищает **значение** от SQL-инъекции. Для имени колонки или `ASC`/`DESC` нужен свой список разрешённых вариантов. `executeQuery()` возвращает строки, `executeUpdate()` для `INSERT`, `UPDATE` и `DELETE` возвращает число изменённых строк. `try-with-resources` закрывает ресурсы и при исключении. [PreparedStatement](https://docs.oracle.com/javase/tutorial/jdbc/basics/prepared.html)
+`?` подходит для значений. Динамическое имя колонки или направление сортировки выбирают из списка разрешённых вариантов. [PreparedStatement](https://docs.oracle.com/javase/tutorial/jdbc/basics/prepared.html), [подготовленные запросы в pgJDBC](https://jdbc.postgresql.org/documentation/server-prepare/#server-prepared-statements)
 
-## Что произойдёт при ошибке между двумя INSERT?
+## Как управлять транзакциями через Connection?
 
-![Два изменения на одном соединении: фиксация подписки и события при успехе и откат при отказе](images/jdbc-transaction.png)
+| Режим | Где граница транзакции |
+|---|---|
+| `autoCommit = true` (по умолчанию) | Каждая завершённая команда фиксируется отдельно. После успешного первого `INSERT` ошибка во втором уже не отменит первую запись. |
+| `connection.setAutoCommit(false)` | Несколько команд на одном соединении образуют транзакцию. После последней успешной операции приложение вызывает `commit()`. При ошибке вызывает `rollback()`. |
 
-У нового JDBC-соединения включён autocommit. Для сохранения подписки и события в одной транзакции оба `INSERT` выполняются на одном соединении с `setAutoCommit(false)`. Если запись события отвергнута, `rollback()` отменяет и добавление подписки. При успехе `commit()` фиксирует оба изменения. [Транзакции в JDBC](https://docs.oracle.com/javase/tutorial/jdbc/basics/transactions.html)
+![Запись новой подписки и события в одной транзакции](images/jdbc-transaction.png)
 
-**Изоляция в PostgreSQL.** Между двумя `SELECT` одной транзакции другая транзакция добавила подписку и выполнила `COMMIT`. При `READ COMMITTED` (по умолчанию) второй `SELECT` увидит новую строку. При `REPEATABLE READ` оба запроса читают один снимок. [Изоляция транзакций в PostgreSQL 16](https://www.postgresql.org/docs/16/transaction-iso.html)
+Например, `subscription_events` допускает только событие `CREATED`. Если второй `INSERT` нарушит это ограничение, PostgreSQL переведёт транзакцию в состояние ошибки. Приложение вызывает `rollback()`, и обе записи отсутствуют. При разрыве соединения незавершённую транзакцию откатит сама БД. [Connection](https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/Connection.html), [транзакции в PostgreSQL](https://www.postgresql.org/docs/16/tutorial-transactions.html)
 
-**Большая выборка.** `LIMIT 128` ограничивает весь результат. `setFetchSize(128)` позволяет pgJDBC получать полный результат порциями. Для курсорного чтения нужны один SQL-запрос, выключенный autocommit и `ResultSet` с движением вперёд. [Курсорное чтение в pgJDBC](https://jdbc.postgresql.org/documentation/query/#getting-results-based-on-a-cursor)
+### Как прочитать большую выборку?
+
+| Задача | Как получить данные | Особенность |
+|---|---|---|
+| Открыть страницу по номеру | `WHERE user_id = ? ORDER BY ticker LIMIT ? OFFSET ?` | Отдельный `SELECT` на страницу. База обрабатывает и пропущенные строки. |
+| Показать следующую страницу | `WHERE user_id = ? AND ticker > ? ORDER BY ticker LIMIT ?` | Отдельный `SELECT` после последнего тикера. В списке одного пользователя тикер уникален, поэтому граница страницы однозначна. |
+| Перебрать все строки за один проход | Один `SELECT`, `setFetchSize(128)` до выполнения, затем `rows.next()` | pgJDBC забирает данные порциями, пока транзакция и соединение открыты. |
+
+```mermaid
+sequenceDiagram
+    participant A as Приложение
+    participant D as pgJDBC
+    participant P as PostgreSQL
+    A->>D: executeQuery()
+    D->>P: SELECT, первые 128 строк
+    P-->>D: До 128 строк
+    loop Пока остались данные
+        A->>D: next(), обработка строк текущей порции
+        D->>P: Порция закончилась, продолжить с курсора
+        P-->>D: Следующая порция
+    end
+    A->>D: Закрыть ResultSet и завершить транзакцию
+```
+
+По умолчанию pgJDBC загружает весь результат сразу. Для чтения порциями нужны выключенный autocommit, один SQL-оператор, `TYPE_FORWARD_ONLY` и положительный `fetchSize`. Если складывать все прочитанные строки в список, он всё равно займёт память под всю выборку. [Курсорное чтение в pgJDBC](https://jdbc.postgresql.org/documentation/query/#getting-results-based-on-a-cursor), [LIMIT и OFFSET](https://www.postgresql.org/docs/16/queries-limit.html)
 
 ## Плюсы и минусы JDBC
 
 | Плюсы | Минусы |
 |---|---|
-| SQL виден целиком. Условия, сортировку и агрегации можно выполнить на стороне БД. | Значения параметров и поля каждой строки разработчик вручную связывает с Java-типами. |
-| Одни и те же JDBC-интерфейсы работают с разными драйверами. | Диалекты SQL различаются. Например, PostgreSQL-выражение `ON CONFLICT` потребует проверки при смене СУБД. |
-| Код точно задаёт границу транзакции и способ чтения больших результатов. | Закрытие ресурсов, откат и обработка `SQLException` повторяются в методах репозитория. |
+| SQL виден целиком. Фильтрацию и агрегации можно выполнить на стороне БД. | Параметры запроса и поля результата приходится связывать с Java-типами вручную. |
+| Одни и те же JDBC-интерфейсы работают с разными драйверами. | Диалекты SQL различаются. Например, `ON CONFLICT` потребует проверки при смене СУБД. |
+| Код задаёт границы транзакции и размер порции при чтении. | Закрытие ресурсов, откат и обработка `SQLException` повторяются в репозиториях. |
 
-Spring `JdbcTemplate` управляет JDBC-ресурсами и преобразует `SQLException` в исключения доступа к данным. SQL и правила преобразования строк остаются в репозитории. [Spring JDBC](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html)
+В Spring `JdbcTemplate` берёт на себя управление JDBC-ресурсами и преобразование `SQLException`. SQL и правила преобразования строк остаются в репозитории. [Spring JDBC](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html)
