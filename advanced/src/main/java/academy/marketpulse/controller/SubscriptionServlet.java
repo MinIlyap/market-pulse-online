@@ -1,5 +1,6 @@
 package academy.marketpulse.controller;
 
+import academy.marketpulse.constants.RequestConstants;
 import academy.marketpulse.dto.subscription.PageInput;
 import academy.marketpulse.service.SubscriptionService;
 import academy.marketpulse.utils.JsonResponseWriter;
@@ -22,15 +23,23 @@ public final class SubscriptionServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        // TODO: заменить учебный блок try/catch обработчиком страницы.
-        // Прочитать параметры через readPageParameters и вернуть 400 при ошибке разбора или валидации.
-        // Взять пользователя из атрибута RequestConstants.USER_ID и передать его вместе с параметрами в service.cards.
-        // Вернуть выбранную страницу в JSON со статусом 200.
+        PageInput page;
         try {
-            unfinishedExercise();
-        } catch (UnsupportedOperationException unfinished) {
-            responses.error(response, HttpServletResponse.SC_NOT_IMPLEMENTED, unfinished.getMessage());
+            page = PageInput.fromRequest(request);
+        } catch (IllegalArgumentException ex) {
+            responses.error(response, HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());
+            return;
         }
+
+        var error = validator.validate(page);
+        if (error.isPresent()) {
+            responses.error(response, HttpServletResponse.SC_BAD_REQUEST, error.get());
+            return;
+        }
+
+        String userId = (String) request.getAttribute(RequestConstants.USER_ID);
+        var cards = service.getSubscriptions(userId, page.getTicker(), page.getOffset(), page.getSize());
+        responses.write(response, HttpServletResponse.SC_OK, cards);
     }
 
     @Override
@@ -41,19 +50,5 @@ public final class SubscriptionServlet extends HttpServlet {
     @Override
     protected void doOptions(HttpServletRequest request, HttpServletResponse response) {
         response.setHeader("Allow", ALLOWED_METHODS);
-    }
-
-    private static void unfinishedExercise() {
-        throw new UnsupportedOperationException("На занятии реализуем GET /subscriptions");
-    }
-
-    private static PageInput readPageParameters(HttpServletRequest request) {
-        return new PageInput(request.getParameter("ticker"),
-                integerParameter(request, "page", 0), integerParameter(request, "size", 10));
-    }
-
-    private static int integerParameter(HttpServletRequest request, String name, int defaultValue) {
-        String value = request.getParameter(name);
-        return value == null ? defaultValue : Integer.parseInt(value);
     }
 }

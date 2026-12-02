@@ -1,5 +1,6 @@
 package academy.marketpulse.dto.subscription;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -31,5 +32,22 @@ public final class PageInput {
 
     public int getOffset() {
         return Math.multiplyExact(page, size);
+    }
+
+    public static PageInput fromRequest(HttpServletRequest request) {
+        return new PageInput(
+                request.getParameter("ticker"),
+                integerParameter(request, "page", 0),
+                integerParameter(request, "size", 10));
+    }
+
+    private static int integerParameter(HttpServletRequest request, String name, int defaultValue) {
+        try {
+            String value = request.getParameter(name);
+            return value == null ? defaultValue : Integer.parseInt(value);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(
+                    "Некорректное значение параметра %s. Ожидалось целочисленное значение!".formatted(name), ex);
+        }
     }
 }
