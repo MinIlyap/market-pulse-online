@@ -1,7 +1,2 @@
-.git
-.idea
-.run
-**/target
-**/docs
-**/.DS_Store
-docker
+**
+!advanced/target/market-pulse.war

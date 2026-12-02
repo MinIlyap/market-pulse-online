@@ -4,13 +4,21 @@
 
 ## Запуск
 
-Из корня проекта соберите приложение и поднимите весь стенд:
+Соберите WAR локально с Maven и JDK 25. В IDEA можно запустить фазу `package` в окне Maven или выполнить из корня проекта:
 
 ```sh
-docker compose up -d --build --wait
+mvn clean package
 ```
 
-[Dockerfile](Dockerfile) собирает WAR и разворачивает его в Tomcat. В [общем Compose](compose.yaml) также описаны PostgreSQL и WireMock. Откройте [страницу избранного](http://localhost:8080/home) и войдите под учебной учётной записью `sergey` с паролем `seminar13`. На старте POST создаёт подписку, а на месте списка отображается HTTP 501 до реализации GET.
+Когда появится `advanced/target/market-pulse.war`, поднимите стенд из корня проекта:
+
+```sh
+docker compose up -d --build
+```
+
+Если уже запущен стенд со старым именем сервиса `quotes`, при этом обновлении добавьте к команде `--remove-orphans`, чтобы освободить порт 8089 для `quotes-api`.
+
+[Dockerfile](Dockerfile) копирует готовый WAR в образ Tomcat как `/usr/local/tomcat/webapps/ROOT.war`. [Compose](compose.yaml) запускает приложение, PostgreSQL и WireMock. Tomcat обращается к WireMock по адресу `http://quotes-api:8080`. После `up -d` Tomcat ещё может разворачивать приложение. Готовность видна по запросу авторизации на [странице избранного](http://localhost:8080/home). Войдите под учебной учётной записью `sergey` с паролем `seminar13`. В стартовой ветке POST создаёт подписку, а на месте списка отображается HTTP 501 до реализации GET.
 
 | Что открыть | Адрес или команда |
 | --- | --- |
@@ -21,17 +29,15 @@ docker compose up -d --build --wait
 
 ## Итерация из IDEA
 
-Для работы с локальным WAR нужны Maven и JDK 25. В терминале IDEA проверьте `mvn -version`. До занятия выполните первый запуск из раздела выше и один раз запустите [rebuild-app.sh](rebuild-app.sh), чтобы Maven скачал зависимости.
-
-После реализации GET выполните из корня проекта:
+После изменения Java-кода или JSP снова соберите WAR в IDEA. Когда Maven закончит, из корня проекта выполните:
 
 ```sh
 ./rebuild-app.sh
 ```
 
-Скрипт собирает WAR начисто, копирует его в новый контейнер приложения и запускает Tomcat. PostgreSQL и WireMock продолжают работать. Обновите `/home` и добавьте тикер снова, так как на этом этапе список хранится в памяти.
+[Скрипт](rebuild-app.sh) проверяет наличие WAR и обновляет только сервис `app`. Когда WAR изменился, Docker пересобирает слой с архивом, а Compose пересоздаёт контейнер приложения. Обновите `/home` и добавьте тикер снова, так как на этом этапе список хранится в памяти.
 
-После реализации всех четырёх методов JDBC переключите хранилище и запустите ту же команду:
+После реализации четырёх методов JDBC соберите обновлённый WAR. Затем переключите хранилище и запустите приложение:
 
 ```sh
 export MARKETPULSE_REPOSITORY=jdbc
@@ -40,12 +46,18 @@ export MARKETPULSE_REPOSITORY=jdbc
 
 При старте JDBC-провайдер применяет [schema.sql](advanced/src/main/resources/schema.sql). Подпишитесь на бумагу, выполните `docker compose restart app` и после готовности Tomcat снова откройте страницу. PostgreSQL хранит подписки в именованном томе. Для возврата к первому этапу выполните `unset MARKETPULSE_REPOSITORY` и `./rebuild-app.sh`. После занятия остановите стенд командой `docker compose down`.
 
-Полная контейнерная сборка по-прежнему доступна через `docker compose up -d --build --wait app`. Она удобна для первого запуска и работы без локального Maven.
-
-Для подключения отладчика запустите стек с дополнительной конфигурацией и подключите в IDEA **Отладка Market Pulse** к `localhost:5005`:
+Для первого запуска сразу в режиме JDBC поднимите PostgreSQL командой `docker compose up -d postgres`. Когда база начнёт принимать подключения, следующие команды запустят весь стенд:
 
 ```sh
-docker compose -f compose.yaml -f docker/compose.debug.yaml up -d --build --wait
+export MARKETPULSE_REPOSITORY=jdbc
+docker compose exec postgres pg_isready -h 127.0.0.1 -U marketpulse -d marketpulse && docker compose up -d --build
+```
+
+Для отладки соберите WAR, выберите дополнительную конфигурацию Compose и подключите в IDEA **Отладка Market Pulse** к `localhost:5005`. Пока переменная задана в этом терминале, `./rebuild-app.sh` тоже запускает Tomcat с отладчиком.
+
+```sh
+export COMPOSE_FILE=compose.yaml:docker/compose.debug.yaml
+docker compose up -d --build
 ```
 
 ## Материалы для IDEA
