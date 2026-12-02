@@ -1,7 +1,0 @@
-services:
-  app:
-    command: ["catalina.sh", "jpda", "run"]
-    environment:
-      JPDA_ADDRESS: "*:5005"
-    ports:
-      - "127.0.0.1:5005:5005"

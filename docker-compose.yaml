@@ -1,9 +1,12 @@
 services:
   app:
     image: tomcat:10.1.62-jdk25-temurin-noble
+    command: ["catalina.sh", "jpda", "run"]
     ports:
-      - "127.0.0.1:8080:8080"
+      - "8080:8080"
+      - "5005:5005"
     environment:
+      JPDA_ADDRESS: "*:5005"
       MARKETPULSE_CONFIG: /usr/local/tomcat/conf/marketpulse.properties
       MARKETPULSE_REPOSITORY: ${MARKETPULSE_REPOSITORY:-memory}
     volumes:
@@ -27,9 +30,6 @@ services:
       POSTGRES_USER: marketpulse
       POSTGRES_PASSWORD: marketpulse
     ports:
-      - "127.0.0.1:5432:5432"
+      - "5432:5432"
     volumes:
-      - marketpulse-data:/var/lib/postgresql/data
-
-volumes:
-  marketpulse-data:
+      - ./docker/pgdata:/var/lib/postgresql/data
