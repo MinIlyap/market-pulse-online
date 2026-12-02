@@ -1,2 +1,0 @@
-academy.marketpulse.repository.memory.MemoryRepositoryProvider
-academy.marketpulse.repository.jdbc.JdbcRepositoryProvider

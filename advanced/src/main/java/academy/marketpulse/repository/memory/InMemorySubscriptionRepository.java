@@ -1,9 +1,16 @@
 package academy.marketpulse.repository.memory;
 
 import academy.marketpulse.repository.SubscriptionRepository;
+import com.google.inject.Inject;
+import lombok.NoArgsConstructor;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NavigableSet;
+import java.util.TreeSet;
 
+@NoArgsConstructor(onConstructor_ = @Inject)
 public final class InMemorySubscriptionRepository implements SubscriptionRepository {
     private final Map<String, NavigableSet<String>> subscriptions = new HashMap<>();
 

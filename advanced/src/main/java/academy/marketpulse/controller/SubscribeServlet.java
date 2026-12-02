@@ -1,9 +1,9 @@
 package academy.marketpulse.controller;
 
+import academy.marketpulse.constants.RequestConstants;
 import academy.marketpulse.dto.subscription.SubscriptionInput;
-import academy.marketpulse.filter.BasicAuthFilter;
-import academy.marketpulse.http.JsonResponseWriter;
 import academy.marketpulse.service.SubscriptionService;
+import academy.marketpulse.utils.JsonResponseWriter;
 import academy.marketpulse.validation.RequestValidator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,7 +28,8 @@ public final class SubscribeServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (!isJson(request.getContentType())) {
-            responses.error(response, HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, "Отправьте запрос в формате application/json");
+            responses.error(response, HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE,
+                    "Отправьте запрос в формате application/json");
             return;
         }
 
@@ -36,7 +37,8 @@ public final class SubscribeServlet extends HttpServlet {
         try {
             input = mapper.readValue(request.getInputStream(), SubscriptionInput.class);
         } catch (JsonProcessingException malformed) {
-            responses.error(response, HttpServletResponse.SC_BAD_REQUEST, "Тело запроса должно быть корректным JSON-объектом");
+            responses.error(response, HttpServletResponse.SC_BAD_REQUEST,
+                    "Тело запроса должно быть корректным JSON-объектом");
             return;
         }
         var error = validator.findError(input);
@@ -46,14 +48,10 @@ public final class SubscribeServlet extends HttpServlet {
         }
 
         String ticker = input.getTicker();
-        String userId = (String) request.getAttribute(BasicAuthFilter.USER_ID);
+        String userId = (String) request.getAttribute(RequestConstants.USER_ID);
         boolean created = service.subscribe(userId, ticker);
         int status = created ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK;
         responses.write(response, status, Map.of("ticker", ticker, "created", created));
-    }
-
-    private static boolean isJson(String contentType) {
-        return contentType != null && "application/json".equalsIgnoreCase(contentType.split(";", 2)[0].strip());
     }
 
     @Override
@@ -64,5 +62,9 @@ public final class SubscribeServlet extends HttpServlet {
     @Override
     protected void doOptions(HttpServletRequest request, HttpServletResponse response) {
         response.setHeader("Allow", ALLOWED_METHODS);
+    }
+
+    private static boolean isJson(String contentType) {
+        return contentType != null && "application/json".equalsIgnoreCase(contentType.split(";", 2)[0].strip());
     }
 }

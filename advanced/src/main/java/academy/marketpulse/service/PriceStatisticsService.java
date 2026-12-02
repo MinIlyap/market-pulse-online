@@ -2,16 +2,16 @@ package academy.marketpulse.service;
 
 import academy.marketpulse.dto.quote.Price;
 import academy.marketpulse.dto.quote.PriceStats;
+import com.google.inject.Inject;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 
-final class PriceStatistics {
-    private PriceStatistics() {
-    }
-
-    static PriceStats summarize(List<Price> prices) {
+@NoArgsConstructor(onConstructor_ = @Inject)
+final class PriceStatisticsService {
+    PriceStats summarize(List<Price> prices) {
         if (prices.isEmpty()) {
             return null;
         }

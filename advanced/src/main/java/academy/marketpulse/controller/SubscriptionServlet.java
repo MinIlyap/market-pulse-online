@@ -1,8 +1,8 @@
 package academy.marketpulse.controller;
 
 import academy.marketpulse.dto.subscription.PageInput;
-import academy.marketpulse.http.JsonResponseWriter;
 import academy.marketpulse.service.SubscriptionService;
+import academy.marketpulse.utils.JsonResponseWriter;
 import academy.marketpulse.validation.RequestValidator;
 import com.google.inject.Inject;
 import jakarta.servlet.http.HttpServlet;
@@ -24,13 +24,23 @@ public final class SubscriptionServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         // TODO: заменить учебный блок try/catch обработчиком страницы.
         // Прочитать параметры через readPageParameters и вернуть 400 при ошибке разбора или валидации.
-        // Взять пользователя из атрибута BasicAuthFilter.USER_ID и передать его вместе с параметрами в service.cards.
+        // Взять пользователя из атрибута RequestConstants.USER_ID и передать его вместе с параметрами в service.cards.
         // Вернуть выбранную страницу в JSON со статусом 200.
         try {
             unfinishedExercise();
         } catch (UnsupportedOperationException unfinished) {
             responses.error(response, HttpServletResponse.SC_NOT_IMPLEMENTED, unfinished.getMessage());
         }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        responses.methodNotAllowed(response, ALLOWED_METHODS);
+    }
+
+    @Override
+    protected void doOptions(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("Allow", ALLOWED_METHODS);
     }
 
     private static void unfinishedExercise() {
@@ -45,15 +55,5 @@ public final class SubscriptionServlet extends HttpServlet {
     private static int integerParameter(HttpServletRequest request, String name, int defaultValue) {
         String value = request.getParameter(name);
         return value == null ? defaultValue : Integer.parseInt(value);
-    }
-
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        responses.methodNotAllowed(response, ALLOWED_METHODS);
-    }
-
-    @Override
-    protected void doOptions(HttpServletRequest request, HttpServletResponse response) {
-        response.setHeader("Allow", ALLOWED_METHODS);
     }
 }

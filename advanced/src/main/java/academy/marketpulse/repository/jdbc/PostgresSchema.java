@@ -5,11 +5,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 
-final class PostgresSchema {
+public final class PostgresSchema {
     private PostgresSchema() {
     }
 
-    static void initialize(DataSource dataSource) throws IOException, SQLException {
+    public static void initialize(DataSource dataSource) throws IOException, SQLException {
         String schemaSql = readSchema();
         try (var connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);

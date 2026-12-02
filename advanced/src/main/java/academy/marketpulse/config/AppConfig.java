@@ -4,12 +4,14 @@ import lombok.Data;
 import lombok.ToString;
 
 import java.net.URI;
+import java.util.Map;
+import java.util.Set;
 
 @Data
 @ToString(onlyExplicitlyIncluded = true)
 public final class AppConfig {
-    private final String username;
-    private final String password;
+    private final Map<String, UserAccount> users;
+    private final Map<String, Set<String>> allowedRolesByUri;
     private final URI quotesUrl;
     @ToString.Include
     private final String repository;

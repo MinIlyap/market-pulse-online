@@ -1,13 +1,13 @@
 package academy.marketpulse.client;
 
+import academy.marketpulse.config.AppConfig;
 import academy.marketpulse.dictionary.PriceSource;
 import academy.marketpulse.dto.quote.Price;
 import academy.marketpulse.tracing.TraceContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
+import com.google.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -23,17 +23,18 @@ import java.util.concurrent.CancellationException;
 import java.util.function.Function;
 
 @Slf4j
-@RequiredArgsConstructor
 public final class QuoteApi {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(2);
+
     private final HttpClient http;
     private final URI baseUri;
     private final ObjectMapper json;
 
-    private static Price readPrice(JsonNode body) {
-        var amount = new BigDecimal(body.required("amount").asText());
-        var updatedAt = Instant.parse(body.required("timestamp").asText());
-        return new Price(amount, updatedAt);
+    @Inject
+    public QuoteApi(HttpClient http, AppConfig config, ObjectMapper json) {
+        this.http = http;
+        this.baseUri = config.getQuotesUrl();
+        this.json = json;
     }
 
     public Optional<String> fetchName(String ticker) {
@@ -47,10 +48,7 @@ public final class QuoteApi {
 
     private <T> Optional<T> get(String path, Function<JsonNode, T> decode) {
         var request = HttpRequest.newBuilder(baseUri.resolve(path)).timeout(REQUEST_TIMEOUT).GET();
-        String traceId = MDC.get(TraceContext.MDC_KEY);
-        if (traceId != null) {
-            request.header(TraceContext.HEADER, traceId);
-        }
+        TraceContext.propagateTo(request);
         try {
             log.debug("GET {}", path);
             var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
@@ -68,5 +66,11 @@ public final class QuoteApi {
             cancellation.initCause(e);
             throw cancellation;
         }
+    }
+
+    private static Price readPrice(JsonNode body) {
+        var amount = new BigDecimal(body.required("amount").asText());
+        var updatedAt = Instant.parse(body.required("timestamp").asText());
+        return new Price(amount, updatedAt);
     }
 }

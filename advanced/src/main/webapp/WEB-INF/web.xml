@@ -2,7 +2,7 @@
 <web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.0">
     <display-name>Market Pulse</display-name>
     <listener>
-        <listener-class>academy.marketpulse.bootstrap.ApplicationStartup</listener-class>
+        <listener-class>academy.marketpulse.bootstrap.MarketPulseModule</listener-class>
     </listener>
     <welcome-file-list>
         <welcome-file>home</welcome-file>

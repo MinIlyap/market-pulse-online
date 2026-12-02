@@ -7,6 +7,7 @@ import academy.marketpulse.dto.quote.QuoteCard;
 import academy.marketpulse.repository.SubscriptionRepository;
 import academy.marketpulse.tracing.TraceContext;
 import com.google.inject.Inject;
+import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 import java.util.List;
@@ -15,23 +16,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Supplier;
 
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class SubscriptionService {
     private final SubscriptionRepository repository;
     private final QuoteApi quotes;
     private final ExecutorService executor;
-
-    @Inject
-    public SubscriptionService(SubscriptionRepository repository, QuoteApi quotes,
-                               ExecutorService executor) {
-        this.repository = repository;
-        this.quotes = quotes;
-        this.executor = executor;
-    }
-
-    private static <T> CompletableFuture<List<T>> collectInOrder(List<CompletableFuture<T>> tasks) {
-        return CompletableFuture.allOf(tasks.toArray(CompletableFuture<?>[]::new))
-                .thenApply(done -> tasks.stream().map(CompletableFuture::join).toList());
-    }
+    private final PriceStatisticsService statistics;
 
     public boolean subscribe(String userId, String ticker) {
         return repository.subscribe(userId, ticker);
@@ -46,7 +36,11 @@ public final class SubscriptionService {
     private CompletableFuture<QuoteCard> loadCard(String ticker) {
         var name = submit(() -> quotes.fetchName(ticker));
         return name.thenCombine(loadPrices(ticker),
-                (company, prices) -> new QuoteCard(ticker, company.orElse(null), PriceStatistics.summarize(prices)));
+                (company, prices) -> new QuoteCard(ticker, company.orElse(null), statistics.summarize(prices)));
+    }
+
+    private <T> CompletableFuture<T> submit(Supplier<T> request) {
+        return CompletableFuture.supplyAsync(TraceContext.capture(request), executor);
     }
 
     private CompletableFuture<List<Price>> loadPrices(String ticker) {
@@ -56,7 +50,8 @@ public final class SubscriptionService {
         return collectInOrder(requests).thenApply(prices -> prices.stream().flatMap(Optional::stream).toList());
     }
 
-    private <T> CompletableFuture<T> submit(Supplier<T> request) {
-        return CompletableFuture.supplyAsync(TraceContext.capture(request), executor);
+    private static <T> CompletableFuture<List<T>> collectInOrder(List<CompletableFuture<T>> tasks) {
+        return CompletableFuture.allOf(tasks.toArray(CompletableFuture<?>[]::new))
+                .thenApply(done -> tasks.stream().map(CompletableFuture::join).toList());
     }
 }

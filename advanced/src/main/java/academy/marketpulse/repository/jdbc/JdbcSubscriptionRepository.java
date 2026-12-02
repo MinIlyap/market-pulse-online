@@ -1,14 +1,14 @@
 package academy.marketpulse.repository.jdbc;
 
 import academy.marketpulse.repository.SubscriptionRepository;
-
+import com.google.inject.Inject;
 import lombok.RequiredArgsConstructor;
 
 import javax.sql.DataSource;
 import java.util.List;
 import java.util.Map;
 
-@RequiredArgsConstructor
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class JdbcSubscriptionRepository implements SubscriptionRepository {
     private final DataSource dataSource;
 

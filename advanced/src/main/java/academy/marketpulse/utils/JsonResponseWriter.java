@@ -1,4 +1,4 @@
-package academy.marketpulse.http;
+package academy.marketpulse.utils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.Inject;
