@@ -1,7 +1,6 @@
 package academy.marketpulse.filter;
 
 import academy.marketpulse.config.AppConfig;
-import academy.marketpulse.config.UserAccount;
 import academy.marketpulse.utils.JsonResponseWriter;
 import com.google.inject.Inject;
 import jakarta.servlet.FilterChain;
@@ -30,7 +29,7 @@ public final class BasicAuthFilter extends HttpFilter {
     @Override
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        UserAccount user = authenticate(request.getHeader("Authorization"));
+        AppConfig.UserAccount user = authenticate(request.getHeader("Authorization"));
         if (user == null) {
             response.setHeader("WWW-Authenticate", "Basic realm=\"Market Pulse\", charset=\"UTF-8\"");
             responses.error(response, HttpServletResponse.SC_UNAUTHORIZED, "Введите логин и пароль");
@@ -47,7 +46,7 @@ public final class BasicAuthFilter extends HttpFilter {
         chain.doFilter(request, response);
     }
 
-    private UserAccount authenticate(String header) {
+    private AppConfig.UserAccount authenticate(String header) {
         if (header == null || !header.regionMatches(true, 0, BASIC_PREFIX, 0, BASIC_PREFIX.length())) {
             return null;
         }
@@ -62,7 +61,7 @@ public final class BasicAuthFilter extends HttpFilter {
         if (separator <= 0) {
             return null;
         }
-        UserAccount user = config.getUsers().get(credentials.substring(0, separator));
+        AppConfig.UserAccount user = config.getUsers().get(credentials.substring(0, separator));
         if (user == null) {
             return null;
         }

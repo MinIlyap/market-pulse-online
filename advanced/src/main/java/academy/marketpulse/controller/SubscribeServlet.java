@@ -41,7 +41,7 @@ public final class SubscribeServlet extends HttpServlet {
                     "Тело запроса должно быть корректным JSON-объектом");
             return;
         }
-        var error = validator.findError(input);
+        var error = validator.validate(input);
         if (error.isPresent()) {
             responses.error(response, HttpServletResponse.SC_BAD_REQUEST, error.get());
             return;

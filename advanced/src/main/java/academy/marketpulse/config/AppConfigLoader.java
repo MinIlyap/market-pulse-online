@@ -35,18 +35,18 @@ public class AppConfigLoader {
         }
     }
 
-    private static Map<String, UserAccount> readUsers(Configuration values) {
+    private static Map<String, AppConfig.UserAccount> readUsers(Configuration values) {
         if (values.containsKey("auth.username") || values.containsKey("auth.password")) {
             throw new IllegalArgumentException("Задайте список auth.users и пароль и роли для каждого пользователя");
         }
-        var users = new HashMap<String, UserAccount>();
+        var users = new HashMap<String, AppConfig.UserAccount>();
         for (String username : readList(values, "auth.users")) {
             String prefix = "auth.user." + username;
             String password = values.getString(prefix + ".password");
             if (password == null || password.isBlank()) {
                 throw new IllegalArgumentException("Отсутствует пароль для пользователя " + username);
             }
-            users.put(username, new UserAccount(username, password, readList(values, prefix + ".roles")));
+            users.put(username, new AppConfig.UserAccount(username, password, readList(values, prefix + ".roles")));
         }
         return Map.copyOf(users);
     }

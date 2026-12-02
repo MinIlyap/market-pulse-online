@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 public final class RequestValidator {
     private final Validator validator;
 
-    public <T> Optional<String> findError(T input) {
+    public <T> Optional<String> validate(T input) {
         if (input == null) {
             return Optional.of("Передайте данные запроса в JSON-объекте");
         }

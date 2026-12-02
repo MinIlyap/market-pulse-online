@@ -72,7 +72,7 @@ public final class MarketPulseModule extends AbstractModule implements ServletCo
         switch (config.getRepository()) {
             case "memory" -> bind(SubscriptionRepository.class).to(InMemorySubscriptionRepository.class).in(Singleton.class);
             case "jdbc" -> {
-                PostgresSchema.initialize(config);
+                PostgresSchemaInitializer.initialize(config);
                 bind(DataSource.class).toInstance(createConnectionPool(config));
                 bind(SubscriptionRepository.class).to(JdbcSubscriptionRepository.class).in(Singleton.class);
             }

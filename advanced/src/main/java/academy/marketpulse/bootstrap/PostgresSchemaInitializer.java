@@ -10,7 +10,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 @UtilityClass
-class PostgresSchema {
+class PostgresSchemaInitializer {
+
     static void initialize(AppConfig config) {
         var dataSource = new PGSimpleDataSource();
         dataSource.setURL(config.getJdbcUrl());
@@ -39,7 +40,7 @@ class PostgresSchema {
     }
 
     private static String readSchema() throws IOException {
-        try (var resource = PostgresSchema.class.getResourceAsStream("/schema.sql")) {
+        try (var resource = PostgresSchemaInitializer.class.getResourceAsStream("/schema.sql")) {
             if (resource == null) {
                 throw new IOException("schema.sql отсутствует в classpath");
             }

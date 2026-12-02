@@ -20,4 +20,12 @@ public final class AppConfig {
     private final String dbPassword;
     @ToString.Include
     private final int poolSize;
+
+    @Data
+    public static final class UserAccount {
+        private final String username;
+        @ToString.Exclude
+        private final String password;
+        private final Set<String> roles;
+    }
 }
