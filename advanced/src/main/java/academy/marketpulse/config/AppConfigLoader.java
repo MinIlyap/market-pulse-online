@@ -1,5 +1,6 @@
 package academy.marketpulse.config;
 
+import lombok.experimental.UtilityClass;
 import org.apache.commons.configuration2.CompositeConfiguration;
 import org.apache.commons.configuration2.Configuration;
 import org.apache.commons.configuration2.builder.fluent.Configurations;
@@ -13,10 +14,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public final class AppConfigLoader {
-    private AppConfigLoader() {
-    }
-
+@UtilityClass
+public class AppConfigLoader {
     public static AppConfig load() {
         var configurations = new Configurations();
         var values = new CompositeConfiguration();

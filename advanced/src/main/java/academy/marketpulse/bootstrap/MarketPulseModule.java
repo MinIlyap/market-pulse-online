@@ -10,7 +10,6 @@ import academy.marketpulse.filter.BasicAuthFilter;
 import academy.marketpulse.filter.TraceFilter;
 import academy.marketpulse.repository.SubscriptionRepository;
 import academy.marketpulse.repository.jdbc.JdbcSubscriptionRepository;
-import academy.marketpulse.repository.jdbc.PostgresSchema;
 import academy.marketpulse.repository.memory.InMemorySubscriptionRepository;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,7 +34,6 @@ import jakarta.validation.Validator;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 
 import javax.sql.DataSource;
-import java.io.IOException;
 import java.net.http.HttpClient;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -74,14 +72,15 @@ public final class MarketPulseModule extends AbstractModule implements ServletCo
         switch (config.getRepository()) {
             case "memory" -> bind(SubscriptionRepository.class).to(InMemorySubscriptionRepository.class).in(Singleton.class);
             case "jdbc" -> {
-                bind(DataSource.class).toInstance(createDataSource(config));
+                PostgresSchema.initialize(config);
+                bind(DataSource.class).toInstance(createConnectionPool(config));
                 bind(SubscriptionRepository.class).to(JdbcSubscriptionRepository.class).in(Singleton.class);
             }
             default -> throw new IllegalArgumentException("Неизвестный тип репозитория: " + config.getRepository());
         }
     }
 
-    private DataSource createDataSource(AppConfig config) {
+    private DataSource createConnectionPool(AppConfig config) {
         var poolConfig = new HikariConfig();
         poolConfig.setDriverClassName(org.postgresql.Driver.class.getName());
         poolConfig.setJdbcUrl(config.getJdbcUrl());
@@ -89,13 +88,7 @@ public final class MarketPulseModule extends AbstractModule implements ServletCo
         poolConfig.setPassword(config.getDbPassword());
         poolConfig.setMaximumPoolSize(config.getPoolSize());
 
-        var pool = manage(new HikariDataSource(poolConfig));
-        try {
-            PostgresSchema.initialize(pool);
-            return pool;
-        } catch (IOException | SQLException failure) {
-            throw new IllegalStateException("Не удалось подготовить схему PostgreSQL", failure);
-        }
+        return manage(new HikariDataSource(poolConfig));
     }
 
     @Provides
