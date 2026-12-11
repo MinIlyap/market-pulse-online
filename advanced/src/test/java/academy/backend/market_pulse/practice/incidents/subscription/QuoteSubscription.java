@@ -19,7 +19,7 @@ final class QuoteSubscription {
         return subscription;
     }
 
-    synchronized void close() throws InterruptedException {
+    void close() throws InterruptedException {
         reader.interrupt();
         reader.join();
     }
