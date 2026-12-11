@@ -9,8 +9,8 @@ final class QuotePublication {
     private volatile boolean priceReceived;
 
     void publish(Supplier<BigDecimal> decodePrice) {
-        priceReceived = true;
         priceRubles = decodePrice.get();
+        priceReceived = true;
     }
 
     Optional<BigDecimal> currentPriceRubles() {

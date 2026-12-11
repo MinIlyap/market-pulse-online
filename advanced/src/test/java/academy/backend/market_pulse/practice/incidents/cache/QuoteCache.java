@@ -22,7 +22,9 @@ final class QuoteCache {
     }
 
     CompletableFuture<Void> refresh(String ticker) {
-        return feed.fetch(ticker).thenAccept(quote -> quotesByTicker.put(quote.ticker(), quote));
+        return feed.fetch(ticker).thenAccept(quote -> quotesByTicker.merge(
+                quote.ticker(), quote,
+                (current, incoming) -> incoming.revision() > current.revision() ? incoming : current));
     }
 
     Optional<Quote> current(String ticker) {
